@@ -291,3 +291,22 @@ textarea.tg-input { min-height: 78px; resize: vertical; }
 .tg-inst-txt { flex: 1; min-width: 0; }
 .tg-inst-pill { display: inline-block; margin-left: 6px; padding: 2px 12px; border-radius: 999px; background: var(--tg-primary); color: var(--tg-primary-text); font-weight: 700; font-size: 13.5px; }
 @media (prefers-reduced-motion: reduce) { .tg-inst-bar__hl { animation: none; } }
+
+/* 0.2: Projekte, Stempeln ohne Kiosk, Stundenzettel, Urlaubskonto */
+.tg-pill--remote { background: color-mix(in srgb, var(--tg-primary) 14%, transparent); color: var(--tg-primary); }
+.tg-curinfo { margin: 6px 0 2px; }
+.tg-choices--row { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.tg-choices--row .tg-choice { flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 12px 8px; }
+.tg-btn--remote { border-color: var(--tg-primary); color: var(--tg-primary); }
+.tg-tshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tg-person__v { color: var(--tg-muted); font-size: 12.5px; }
+.tg-projpick { width: 100%; max-width: 360px; margin: 0 auto 6px; }
+.tg-projpick select { width: 100%; }
+.tg-table tr.is-muted td { opacity: .65; }
+.tg-table--proj input.tg-input { min-width: 160px; }
+.tg-projadd { align-items: end; margin-top: 12px; }
+.tg-carry { align-items: end; margin-top: 8px; }
+.tg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tg-vac .tg-pnav { margin-bottom: 8px; }
+.tg-chks { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-chks > .tg-chk { margin: 0; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; min-width: 30px; }

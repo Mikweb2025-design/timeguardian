@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.1] - 2026-11-29
+
+The 0.2.0 features are now usable in the interface (0.2.0 shipped them in the API only):
+* Today and the phone start page: choose the project when clocking in (mandatory if configured), switch project during the day, clock in without the kiosk (home office, customer, business trip) with project and note; current project and location are shown.
+* Month: timesheet card with PDF download, print view, confirm month, sign-off history.
+* Absences: vacation account (entitlement, carry-over and expiry, taken, planned, requested, remaining) with a year switch; warning when a request exceeds the balance.
+* Team: month closing for every person (approve, reopen with reason, PDF), ZIP of all timesheets, hours per project with CSV; person dialog with remote punching, vacation days, joining/leaving date, federal state and manual carry-over.
+* Configuration: projects / cost centres (add, rename, deactivate), "require a project", main switch for clocking in without the kiosk, vacation days and carry-over expiry.
+* The service worker is allowed by the page's content security policy (no console error any more).
+* API documentation for all new endpoints; translations de/en/it.
+
 ## [0.2.0] - 2026-11-29
 
 Monthly PDF timesheet with employee confirmation and chef approval (audit log, reopen on correction request).

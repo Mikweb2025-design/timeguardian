@@ -41,6 +41,11 @@ A user never sees another user's data; a manager sees team members only.
 | `token_invalid` / `token_expired` / `token_used` | 400/410 | pairing token problems |
 | `csrf` | 412 | session punch without valid CSRF token |
 | `disabled` | 409 | feature switched off by the admin |
+| `remote_disabled` | 403 | punch without kiosk code, but remote punching is off globally or for this person |
+| `project_required` | 400 | "require a project" is on and active projects exist; the list is returned in `projects` |
+| `month_locked` | 409 | the change touches an approved month (`ym`); only a correction request can change it |
+| `month_not_ended` | 409 | a month can be confirmed/approved only after it has ended |
+| `month_open_entry` | 409 | the month still has a running entry |
 
 Validation field codes (`fields`): `day`, `day_future`, `day_old`, `start`, `end`, `order`, `future`, `pause`,
 `pause_long`, `project`, `kind`, `date`, `range`, `long`, `reason`, `entryId`, `mode`, `lang`, `weeklyMin`, `daysMask`.
@@ -229,12 +234,25 @@ Response:
   "newViolations": []
 }
 ```
-Errors: `invalid_code`, `code_required`, `invalid_transition` (409, with `state`), `too_fast`, `rate_limited`, `unauthorized`, `csrf`.
+Errors: `invalid_code`, `code_required`, `invalid_transition` (409, with `state`), `too_fast`, `rate_limited`, `unauthorized`, `csrf`,
+`remote_disabled`, `project_required`, `validation` (`project`, `location`).
+
+Since 0.2:
+* **Projects**: `project` is the code of an active project (`GET /api/projects`); a name is accepted too. Without managed
+  projects any free text is allowed as before. With "require a project" on, `in` without a project answers `project_required`.
+* **Project switch** `{"action":"switch","project":"P-100"}` while working: the running entry ends now and a new one starts
+  with the other project, without a break (same block, same location). The 2-minute gap applies.
+* **Remote punch** (no kiosk): `{"action":"in","remote":true,"location":"home|customer|trip","project":"…","note":"…"}` without
+  `code`. Allowed only when the global switch `remotePunch` and the person's `remoteOk` are on; authentication stays the
+  session or the device token. The entry gets `source: "remote"` and `location`; all ArbZG checks apply. Limit: 12 remote
+  punches per person and hour on top of the device and IP limits.
 
 ### `GET /api/status`
 ```json
 { "name": "Anna Weber", "mode": "simple", "state": "working", "since": "2026-11-17T07:02:00Z",
-  "pauseSince": null, "netMinToday": 212, "weekNetMin": 1240, "targetMin": 2400, "limitMin": 2880 }
+  "pauseSince": null, "netMinToday": 212, "weekNetMin": 1240, "targetMin": 2400, "limitMin": 2880,
+  "project": "P-100", "location": null, "projects": [{ "id": 3, "code": "P-100", "name": "Neubau", "active": true }],
+  "requireProject": false, "remote": { "allowed": true, "locations": ["home", "customer", "trip"] } }
 ```
 
 ## Pairing
@@ -319,12 +337,81 @@ all optional but at least one; `reason` 3-500 characters) -> `201 {"correction":
 ### `PUT /api/team/person/{uid}/target` (manager)
 `{"weeklyMin":1200,"daysMask":7}` -> `{"conf": {...}}`. `daysMask`: bit 0 = Monday ... bit 6 = Sunday (Mon-Fri = 31).
 
-### `GET /api/team/export.csv?ym=YYYY-MM&format=detail|payroll`
+### `GET /api/team/export.csv?ym=YYYY-MM&format=detail|payroll|projects`
 CSV download (UTF-8 with BOM, RFC 4180, formula injection protected). Managers only.
 
 ### `GET /api/audit?uid=&from=&to=`
 `{"audit":[{"id":9,"at":"...Z","actor":"boss","uid":"anna","kind":"entry.update","entity":"entry","entityId":41,"before":{...},"after":{...}}]}`
 Managers (team members) or the user themself. Append-only.
+
+### `PUT /api/team/person/{uid}/target` keys since 0.2
+Besides `weeklyMin` and `daysMask`: `remoteOk` (bool), `vacDays` (int 0–60 or `null` = company default converted to the
+working days), `entryDay` / `exitDay` (`YYYY-MM-DD` or `null`, pro-rata vacation), `state` (federal state for holidays or
+`null` = company). Every change is written to the audit log (`conf.update`).
+
+### `PUT /api/team/person/{uid}/vacation` (manager)
+`{"year": 2026, "carry": 3}` sets the carried-over days of a year by hand (`null` = computed again). Returns
+`{"vacation": Vacation}`; logged as `vacation.carry`.
+
+### `GET /api/team/projects?ym=YYYY-MM` (manager)
+`{"ym", "rows": [{"project", "projectName", "uid", "name", "netMin"}], "totals": [{"project", "projectName", "netMin"}], "projects": [...]}`
+
+### `GET /api/team/timesheets?ym=YYYY-MM` (manager)
+`{"ym", "people": [{"uid", "name", "canDecide", "signoff": Signoff}]}`
+
+### `GET /api/team/timesheets.zip?ym=YYYY-MM` (manager)
+ZIP with one PDF timesheet per visible team member (`timesheet-YYYY-MM-<uid>.pdf`).
+
+## Projects
+
+### `GET /api/projects?all=0|1`
+Active projects for everybody in the team (`all=1`: also inactive ones, managers only):
+`{"projects": [{"id", "code", "name", "active"}], "requireProject": false}`
+
+### `POST /api/projects` (manager)
+`{"code": "P-100", "name": "Neubau", "active": true}` -> `201 {"project": …}`. Codes are unique (`code_taken`).
+
+### `PUT /api/projects/{id}` (manager)
+`{"name": "…", "active": false}`; the code cannot change because entries refer to it. Inactive projects stay in reports.
+
+## Vacation account
+
+### `GET /api/vacation?year=YYYY&uid=`
+Own account (managers: also `uid` of a team member). `Vacation`:
+```json
+{ "year": 2026, "entitlement": 28, "carry": 2, "carryUsed": 0, "carryExpired": 2, "carryExpires": "2026-03-31", "carryAtRisk": 0,
+  "taken": 10, "planned": 8, "approved": 18, "pending": 3, "remaining": 10, "remainingAfterPending": 7,
+  "fullYear": 28, "months": 12, "basis": "default|person", "carryManual": false, "defaultDays": 30, "expiry": "03-31",
+  "daysMask": 31, "state": "BE", "holidays": ["2026-01-01", "…"], "entryDay": null, "exitDay": null, "uid": "anna" }
+```
+Days are working days of the person (weekends and public holidays of their federal state do not count). The entitlement is
+pro rata for part-time (`daysMask`) and for joining/leaving during the year; carried-over days expire on `expiry`
+(`MM-DD`, admin setting `vacationExpiry`, default `03-31`). `POST /api/absences` with `kind: "vacation"` returns
+`vacationWarning: {"exceeds": true, "days", "left", "year"}` when the request exceeds the balance (it is still created).
+
+## Monthly timesheet
+
+### `GET /api/timesheet?ym=YYYY-MM&uid=`
+`{"uid", "name", "ym", "rows": [...], "summary": {...}, "findings": [...], "vacation": Vacation, "signoff": Signoff, "projects": [...],
+"canConfirm", "canApprove", "canReopen"}`. `Signoff`: `{"state": "open|confirmed|approved", "locked", "ended", "confirmedBy", "confirmedAt",
+"approvedBy", "approvedAt", "reopenedBy", "reopenedAt", "reopenReason"}`.
+
+### `GET /api/timesheet.pdf?ym=YYYY-MM&uid=`
+PDF (A4): daily rows with start, end, break, net, target, difference, absences/holidays, project and remote marks; totals,
+time account at month end, vacation account, hours per project, ArbZG findings, signature lines for employee and manager.
+
+### `GET /timesheet?ym=YYYY-MM&uid=` (page)
+The same sheet as a printable HTML page (own strict CSP, no scripts).
+
+### `POST /api/timesheet/confirm`
+`{"ym": "2026-10"}` – the employee confirms their own month (after it ended, no running entry). Logged as `month.confirm`.
+
+### `POST /api/timesheet/approve` (manager)
+`{"uid": "anna", "ym": "2026-10"}` – approves and locks the month (`month.approve`). Entries, absences and own edits that
+touch a locked month answer `month_locked`; an approved correction request reopens the month (`month.reopen`).
+
+### `POST /api/timesheet/reopen` (manager)
+`{"uid": "anna", "ym": "2026-10", "reason": "optional"}` – back to `open` (`month.reopen`).
 
 ## Export (own data)
 * `GET /api/export.csv?ym=YYYY-MM&format=detail|payroll` -> CSV download

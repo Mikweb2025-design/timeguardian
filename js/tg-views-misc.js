@@ -139,7 +139,7 @@
     it: { BW: 'Baden-Württemberg', BY: 'Baviera', BE: 'Berlino', BB: 'Brandeburgo', HB: 'Brema', HH: 'Amburgo', HE: 'Assia', MV: 'Meclemburgo-Pomerania Anteriore', NI: 'Bassa Sassonia', NW: 'Renania Settentrionale-Vestfalia', RP: 'Renania-Palatinato', SL: 'Saarland', SN: 'Sassonia', ST: 'Sassonia-Anhalt', SH: 'Schleswig-Holstein', TH: 'Turingia' }
   };
   var ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/Rome', 'Europe/Paris', 'Europe/Amsterdam', 'Europe/Brussels', 'Europe/Luxembourg', 'Europe/Copenhagen', 'Europe/Prague', 'Europe/Warsaw', 'Europe/London', 'UTC'];
-  var FIELD_LABEL = { state: 'cfg_state', timezone: 'cfg_tz', defaultWeeklyMin: 'cfg_weekly', defaultDaysMask: 'cfg_days', retentionDays: 'cfg_retention', projects: 'cfg_proj', deckStackId: 'cfg_deck_stack', talkRoomToken: 'cfg_talk_room', webhookUrl: 'cfg_hook_url', webhookSecret: 'cfg_hook_secret',
+  var FIELD_LABEL = { state: 'cfg_state', timezone: 'cfg_tz', defaultWeeklyMin: 'cfg_weekly', defaultDaysMask: 'cfg_days', retentionDays: 'cfg_retention', requireProject: 'cfg_proj_req', remotePunch: 'cfg_remote', vacationDays: 'cfg_vac_days', vacationExpiry: 'cfg_vac_exp', deckStackId: 'cfg_deck_stack', talkRoomToken: 'cfg_talk_room', webhookUrl: 'cfg_hook_url', webhookSecret: 'cfg_hook_secret',
     'integrations.calendar': 'cfg_cal', 'integrations.absenceCalendar': 'cfg_abscal', 'integrations.deck': 'cfg_deck', 'integrations.talk': 'cfg_talk', 'integrations.notifications': 'cfg_int_notif', selfApproval: 'cfg_self', liveWarnings: 'cfg_live' };
 
   function switchRow(label, desc, checked) {
@@ -190,9 +190,49 @@
         h('li', null, t('cfg_th_day', { time: core.fmtHM(th.warnDayMin || 570) })), h('li', null, t('cfg_th_break', { time: core.fmtHM(th.warnBreakMin || 345) })), h('li', null, t('cfg_th_forgot', { time: core.fmtHM(th.forgottenMin || 720) })));
       wrap.appendChild(cfgSection('bell', t('cfg_notif_t'), t('cfg_notif_p'), [notif.el, live.el, thList, h('p', { 'class': 'tg-hint' }, t('cfg_th_fixed'))]));
 
-      // 6 Projekte
-      var projIn = h('textarea', { rows: '4', 'class': 'tg-input', placeholder: t('cfg_proj_ph') }); projIn.value = (c.projects || []).join('\n');
-      wrap.appendChild(cfgSection('edit', t('cfg_proj_t'), t('cfg_proj_p'), [ui.field(t('cfg_proj'), projIn, t('cfg_proj_h'))]));
+      // 6 Projekte / Kostenstellen (eigene Liste, sofort gespeichert) und Pflicht beim Einstempeln
+      var reqProj = switchRow(t('cfg_proj_req'), t('cfg_proj_req_h'), c.requireProject);
+      var projList = h('div', { 'class': 'tg-projlist' }, M.loading());
+      var codeIn = h('input', { type: 'text', maxlength: '32', 'class': 'tg-input tg-input--mono', autocomplete: 'off', spellcheck: 'false', placeholder: 'P-100', name: 'projCode' });
+      var nameIn = h('input', { type: 'text', maxlength: '100', 'class': 'tg-input', autocomplete: 'off', placeholder: t('cfg_proj_name_ph'), name: 'projName' });
+      var projErr = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+      function projFail(e) {
+        var f = e && e.data && Array.isArray(e.data.fields) ? e.data.fields : [];
+        projErr.textContent = f.indexOf('code_taken') >= 0 ? t('cfg_proj_taken') : (f.length ? t('cfg_err', { fields: f.join(', ') }) : M.valMsg(e)); projErr.removeAttribute('hidden');
+      }
+      function loadProjects() {
+        api.projects(true).then(function (r) {
+          var raw = Array.isArray(r.projects) ? r.projects : [];
+          if (!raw.length) { ui.mount(projList, h('p', { 'class': 'tg-hint' }, t('cfg_proj_empty'))); return; }
+          var rows = raw.map(function (p) {
+            var nIn = h('input', { type: 'text', maxlength: '100', value: p.name || '', 'class': 'tg-input', 'aria-label': t('cfg_proj_name') + ' ' + p.code });
+            var act = h('input', { type: 'checkbox', checked: !!p.active, 'aria-label': t('cfg_proj_active') + ' ' + p.code });
+            var save = M.btn(t('save'), 'check', function () {
+              projErr.setAttribute('hidden', '');
+              api.updateProject(p.id, { name: nIn.value.trim(), active: act.checked }).then(function () { ui.toast(t('saved'), 'ok'); loadProjects(); M.reloadMe(); }, projFail);
+            }, 'tg-btn--sm');
+            return { cls: p.active ? '' : 'is-muted', cells: [{ node: h('b', { 'class': 'tg-mono' }, p.code) }, { node: nIn }, { node: h('label', { 'class': 'tg-switch' }, act, h('span', null, t('cfg_proj_active'))) }, { node: save }] };
+          });
+          ui.mount(projList, VT().table([[t('cfg_proj_code')], [t('cfg_proj_name')], [t('col_status')], ['']], rows, 'tg-table--proj'));
+        }, function (e) { ui.mount(projList, M.errBox(e, loadProjects)); });
+      }
+      loadProjects();
+      var addBtn = M.btn(t('cfg_proj_add'), 'plus', function () {
+        projErr.setAttribute('hidden', '');
+        if (!codeIn.value.trim()) { projErr.textContent = t('cfg_proj_need'); projErr.removeAttribute('hidden'); return; }
+        api.addProject({ code: codeIn.value.trim(), name: nameIn.value.trim() || codeIn.value.trim() }).then(function () { codeIn.value = ''; nameIn.value = ''; ui.toast(t('saved'), 'ok'); loadProjects(); M.reloadMe(); }, projFail);
+      }, 'tg-btn--sm tg-btn--primary');
+      wrap.appendChild(cfgSection('folder', t('cfg_proj_t'), t('cfg_proj_p'), [projList,
+        h('div', { 'class': 'tg-row3 tg-projadd' }, ui.field(t('cfg_proj_code'), codeIn), ui.field(t('cfg_proj_name'), nameIn), h('div', { 'class': 'tg-field' }, h('label', null, '\u00a0'), addBtn)), h('p', { 'class': 'tg-hint' }, t('cfg_proj_code_h')), projErr, reqProj.el]));
+
+      // 6b Stempeln ohne Kiosk
+      var remote = switchRow(t('cfg_remote'), t('cfg_remote_h'), c.remotePunch);
+      wrap.appendChild(cfgSection('pin', t('cfg_remote_t'), t('cfg_remote_p'), [remote.el]));
+
+      // 6c Urlaub
+      var vacIn = h('input', { type: 'number', min: '0', max: '60', step: '1', inputmode: 'numeric', value: String(c.vacationDays != null ? c.vacationDays : 30), 'class': 'tg-input', name: 'vacationDays' });
+      var expIn = h('input', { type: 'text', maxlength: '5', value: c.vacationExpiry || '', placeholder: '03-31', 'class': 'tg-input tg-input--mono', name: 'vacationExpiry', autocomplete: 'off' });
+      wrap.appendChild(cfgSection('sun', t('cfg_vac_t'), t('cfg_vac_p'), [h('div', { 'class': 'tg-row2' }, ui.field(t('cfg_vac_days'), vacIn, t('cfg_vac_days_h')), ui.field(t('cfg_vac_exp'), expIn, t('cfg_vac_exp_h')))]));
 
       // 7 Integrationen
       var cal = switchRow(t('cfg_cal'), t('cfg_cal_h'), c.integrations.calendar);
@@ -233,7 +273,7 @@
         var mask = 0; dayBoxes.forEach(function (d, i) { if (d.cb.checked) { mask |= (1 << i); } });
         var body = {
           state: stateSel.value, timezone: tzIn.value.trim(), defaultWeeklyMin: Math.round(hours * 60), defaultDaysMask: mask, retentionDays: parseInt(keepIn.value, 10) || 0,
-          projects: projIn.value, selfApproval: self.input.checked, liveWarnings: live.input.checked,
+          requireProject: reqProj.input.checked, remotePunch: remote.input.checked, vacationDays: parseInt(vacIn.value, 10), vacationExpiry: expIn.value.trim(), selfApproval: self.input.checked, liveWarnings: live.input.checked,
           integrations: { notifications: notif.input.checked, calendar: cal.input.checked, absenceCalendar: abscal.input.checked, deck: deck.input.checked, talk: talk.input.checked },
           deckStackId: stackIn.value.trim() === '' ? null : parseInt(stackIn.value, 10), talkRoomToken: roomIn.value.trim(), webhookUrl: hookIn.value.trim()
         };

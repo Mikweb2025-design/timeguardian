@@ -49,6 +49,23 @@ the camera (`Permissions-Policy: camera=(self)`); if a reverse proxy rewrites th
 `/apps/timeguardian/kiosk` shows the rotating QR code (60 second windows, the server accepts the current and the previous one).
 The page needs a logged in session of a manager, admin or kiosk group member; use a dedicated account that is only in the kiosk group.
 
+## Monthly timesheet, vacation, remote punching, projects (0.2)
+
+All four are set by managers in the app under *Configuration* and *Team*:
+
+* **Projects / cost centres**: *Configuration → Projects* adds codes (fixed) with a name; deactivate instead of deleting.
+  *Require a project when clocking in* makes the choice mandatory (only while active projects exist). Lists from 0.1.x
+  are migrated automatically.
+* **Clocking in without the kiosk**: the main switch is in *Configuration* (default off); each person is enabled in
+  *Team → person*. The employee then sees *Clock in without kiosk* on the phone start page and on *Today* and chooses
+  home office, at a customer or business trip. Entries are marked in the timesheet, CSV (`source=remote`, `location`) and
+  payroll export (`remote_days`).
+* **Vacation**: default days per year (5-day week) and the expiry of carried-over days (`MM-DD`, default `03-31`) in
+  *Configuration*; personal days, joining/leaving date, federal state and a manual carry-over per year in *Team → person*.
+* **Monthly timesheet**: *Month* shows the sheet (PDF, print view) and, once the month is over, *Confirm month*.
+  *Team → Month closing* approves (locks) or reopens each month and downloads all PDFs as ZIP. An approved correction
+  request reopens a locked month automatically. Every step is in the change log.
+
 ## Background jobs
 
 | Job | Interval | Purpose |

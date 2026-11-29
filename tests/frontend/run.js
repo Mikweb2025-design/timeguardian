@@ -30,7 +30,7 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
 });
 test('i18n: dynamische Schlüsselfamilien vollständig', () => {
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
-    kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan'], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
+    kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
     tip_: ['today', 'week', 'month', 'account', 'absences', 'corrections', 'team', 'devices', 'config', 'settings', 'help', 'kiosk'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
@@ -220,7 +220,27 @@ test('Standalone: Request-Token kommt aus #tg-root, kein Nextcloud-Core nötig',
   const app = fs.readFileSync(path.join(JS, 'tg-app.js'), 'utf8');
   assert.ok(app.includes(": base + '/sw.js'") && app.includes(": base + '/'"), 'Service-Worker-URL ohne OC.generateUrl');
 });
-test('Service-Worker: Cache-Version erhöht', () => { assert.ok(/tg-shell-v([4-9]|\d\d)/.test(fs.readFileSync(path.join(JS, 'tg-sw.js'), 'utf8'))); });
+test('Service-Worker: Cache-Version erhöht', () => { assert.ok(/tg-shell-v([6-9]|\d\d)/.test(fs.readFileSync(path.join(JS, 'tg-sw.js'), 'utf8'))); });
+
+/* ---- 0.2: die neuen Funktionen sind in der Oberfläche erreichbar (nicht nur in der API) ---- */
+test('0.2: Oberfläche nutzt Stundenzettel, Urlaubskonto, Stempeln ohne Kiosk und Projekte', () => {
+  const src = (f) => fs.readFileSync(path.join(JS, f), 'utf8');
+  const time = src('tg-views-time.js'), people = src('tg-views-people.js'), misc = src('tg-views-misc.js'), punch = src('tg-punch.js'), ui = src('tg-ui.js');
+  ['api.timesheet(', 'api.timesheetPdfUrl(', 'api.timesheetPageUrl(', 'api.confirmMonth(', "action: 'switch'", 'M.remoteDialog(', 'M.projectDialog('].forEach((k) => assert.ok(time.includes(k), 'Heute/Monat: ' + k));
+  ['api.vacation(', 'api.setCarry(', 'api.teamTimesheets(', 'api.approveMonth(', 'api.reopenMonth(', 'api.teamZipUrl(', 'api.teamProjects(', 'remoteOk:', 'vacDays:', "teamExportUrl(ym, 'projects')", 'vacationWarning'].forEach((k) => assert.ok(people.includes(k), 'Abwesenheiten/Team: ' + k));
+  ['api.addProject(', 'api.updateProject(', 'api.projects(true)', 'requireProject:', 'remotePunch:', 'vacationDays:', 'vacationExpiry:'].forEach((k) => assert.ok(misc.includes(k), 'Konfiguration: ' + k));
+  ['ui.remoteDialog(', 'ui.projectDialog(', 'ui.projectSelect(', "action: 'switch'"].forEach((k) => assert.ok(punch.includes(k), 'Telefon: ' + k));
+  ['function remoteDialog', 'function projectDialog', "remote: true"].forEach((k) => assert.ok(ui.includes(k), 'tg-ui: ' + k));
+  assert.ok(!/projects: projIn/.test(misc), 'alte Projekt-Textliste entfernt');
+});
+test('0.2: Modell normalisiert Projekte aus Status und /api/me', () => {
+  global.self = global; require('../../js/tg-app.js');
+  const m = global.TG.model;
+  assert.deepStrictEqual(m.projects(['A', { id: 2, code: 'P-1', name: 'Bau', active: false }, { code: '' }]), [{ code: 'A', name: 'A', active: true }, { id: 2, code: 'P-1', name: 'Bau', active: false }]);
+  const st = m.status({ state: { state: 'working', project: 'P-1', location: 'home' }, projects: ['A'], requireProject: true, remote: { allowed: true } });
+  assert.strictEqual(st.project, 'P-1'); assert.strictEqual(st.location, 'home'); assert.strictEqual(st.projects[0].code, 'A'); assert.strictEqual(st.requireProject, true); assert.deepStrictEqual(st.remote.locations, ['home', 'customer', 'trip']);
+  assert.strictEqual(m.status({ state: 'done' }).projects, null);
+});
 
 console.log((n - failed) + '/' + n + ' Tests bestanden');
 process.exit(failed ? 1 : 0);

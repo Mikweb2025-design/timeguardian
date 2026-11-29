@@ -17,6 +17,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
 use OCP\AppFramework\Http\EmptyContentSecurityPolicy;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\RedirectResponse;
@@ -38,7 +39,15 @@ class PageController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function index(): TemplateResponse {
-		return new TemplateResponse(Application::APP_ID, 'main', [], TemplateResponse::RENDER_AS_USER);
+		return $this->withWorker(new TemplateResponse(Application::APP_ID, 'main', [], TemplateResponse::RENDER_AS_USER));
+	}
+
+	/** the page registers our service worker (sw.js, same origin): Nextcloud's default policy has no worker-src */
+	private function withWorker(TemplateResponse $r): TemplateResponse {
+		$csp = new ContentSecurityPolicy();
+		$csp->addAllowedWorkerSrcDomain("'self'");
+		$r->setContentSecurityPolicy($csp);
+		return $r;
 	}
 
 	#[NoAdminRequired]
@@ -48,7 +57,7 @@ class PageController extends Controller {
 		if ($uid === null || !$this->access->canKiosk($uid)) {
 			return new RedirectResponse($this->urls->linkToRoute('timeguardian.page.index'));
 		}
-		return new TemplateResponse(Application::APP_ID, 'kiosk', [], TemplateResponse::RENDER_AS_USER);
+		return $this->withWorker(new TemplateResponse(Application::APP_ID, 'kiosk', [], TemplateResponse::RENDER_AS_USER));
 	}
 
 	/**

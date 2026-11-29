@@ -80,6 +80,7 @@
     if (err && err.code === 'overlap') { return t('err_overlap'); }
     if (err && err.code === 'locked') { return t('err_locked'); }
     if (err && err.code === 'month_locked') { return t('err_month_locked'); }
+    if (err && err.code === 'project_required') { return t('f_project_req'); }
     return (err && err.message && err.message !== err.code) ? err.message : t('err_generic_p');
   }
   function entryDialog(entry, opts) {
@@ -153,51 +154,11 @@
     } }]);
   }
 
-  /* ---------- Projekte ---------- */
-  function projectName(code) {
-    if (!code) { return ''; }
-    var p = ((S.me && S.me.projects) || []).filter(function (x) { return x.code === code; })[0];
-    return p ? (p.name && p.name !== p.code ? p.code + ' · ' + p.name : p.code) : code;
-  }
-  function projectSelect(projects, value, allowEmpty) {
-    var opts = (allowEmpty ? [['', t('no_project')]] : []).concat(projects.map(function (p) { return [p.code, p.name && p.name !== p.code ? p.code + ' · ' + p.name : p.code]; }));
-    if (value && !projects.some(function (p) { return p.code === value; })) { opts.push([value, value]); }
-    return ui.select(opts, value || '', { 'class': 'tg-input' });
-  }
-  /* Projekt wählen (Einstempeln mit Pflichtprojekt, Projektwechsel). Ergebnis: Code oder null (abgebrochen) */
-  function projectDialog(title, current, required, projects) {
-    var list = projects || (S.me && S.me.projects) || [];
-    var sel = projectSelect(list.filter(function (p) { return p.code !== current; }), '', !required);
-    var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
-    var body = h('div', { 'class': 'tg-form' }, current ? h('p', { 'class': 'tg-muted' }, t('proj_current', { name: projectName(current) })) : null, ui.field(t('f_project_l'), sel), errEl);
-    return ui.modal(title, body, [{ label: t('cancel'), value: null }, { label: t('proj_ok'), primary: true, action: function (box, close) {
-      if (required && !sel.value) { errEl.textContent = t('f_project_req'); errEl.removeAttribute('hidden'); return; }
-      close({ project: sel.value || null });
-    } }]);
-  }
-  /* Stempeln ohne Kiosk: Arbeitsort, optional Projekt und Notiz. Ergebnis: Body für /api/punch oder null */
-  function remoteDialog(me) {
-    var locs = (me.remote && me.remote.locations && me.remote.locations.length) ? me.remote.locations : ['home', 'customer', 'trip'];
-    var loc = locs[0];
-    var box = h('div', { 'class': 'tg-choices', role: 'radiogroup', 'aria-label': t('remote_where') });
-    function renderLocs() {
-      ui.mount(box, locs.map(function (l) {
-        return h('button', { type: 'button', role: 'radio', 'aria-checked': String(loc === l), 'class': 'tg-choice' + (loc === l ? ' is-active' : ''), onclick: function () { loc = l; renderLocs(); } },
-          ui.icon(l === 'home' ? 'home' : l === 'customer' ? 'users' : 'pin', 20), h('b', null, t('loc_' + l)));
-      }));
-    }
-    renderLocs();
-    var projects = me.projects || [];
-    var sel = projects.length ? projectSelect(projects, '', !me.requireProject) : null;
-    var note = h('input', { type: 'text', maxlength: '255', 'class': 'tg-input', autocomplete: 'off', placeholder: t('remote_note_ph') });
-    var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
-    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-hint' }, t('remote_intro')), h('div', { 'class': 'tg-field' }, h('label', null, t('remote_where')), box),
-      sel ? ui.field(t('f_project_l'), sel) : null, ui.field(t('f_note_l'), note), errEl);
-    return ui.modal(t('remote_title'), body, [{ label: t('cancel'), value: null }, { label: t('remote_go'), primary: true, action: function (b, close) {
-      if (sel && me.requireProject && !sel.value) { errEl.textContent = t('f_project_req'); errEl.removeAttribute('hidden'); return; }
-      close({ action: 'in', remote: true, location: loc, project: sel && sel.value ? sel.value : undefined, note: note.value.trim() || undefined });
-    } }]);
-  }
+  /* ---------- Projekte (Dialoge liegen in tg-ui, damit auch die Stempel-Seite sie nutzt) ---------- */
+  function projectName(code) { return ui.projectLabel((S.me && S.me.projects) || [], code); }
+  function projectSelect(projects, value, allowEmpty) { return ui.projectSelect(projects, value, allowEmpty); }
+  function projectDialog(title, current, required, projects) { return ui.projectDialog(title, current, required, projects || (S.me && S.me.projects) || []); }
+  function remoteDialog(me) { return ui.remoteDialog(me); }
 
   /* ---------- Scan-Dialog (Einstempeln am Rechner/Telefon mit Session) ---------- */
   function scanDialog(extra) {

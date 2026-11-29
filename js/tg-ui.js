@@ -212,5 +212,55 @@
         h('div', { 'class': 'tg-hint' }, tr('corr_fix_hint'))));
   }
 
-  TG.ui = { stateAlert: stateAlert, h: h, s: s, clear: clear, mount: mount, icon: icon, toast: toast, modal: modal, confirm: confirmDialog, vibrate: vibrate, beep: beep, debounce: debounce, field: field, select: selectEl, tabs: tabs, SVGNS: SVGNS };
+
+  /* ---------- Projekte / Stempeln ohne Kiosk (Hauptseite und Stempel-Seite) ---------- */
+  function projectLabel(projects, code) {
+    if (!code) { return ''; }
+    var p = (projects || []).filter(function (x) { return x.code === code; })[0];
+    return p ? (p.name && p.name !== p.code ? p.code + ' · ' + p.name : p.code) : code;
+  }
+  function projectSelect(projects, value, allowEmpty) {
+    var tr = function (k) { return TG.i18n.t(k); };
+    var opts = (allowEmpty ? [['', tr('no_project')]] : [['', tr('proj_choose')]]).concat((projects || []).map(function (p) { return [p.code, projectLabel(projects, p.code)]; }));
+    if (value && !(projects || []).some(function (p) { return p.code === value; })) { opts.push([value, value]); }
+    return selectEl(opts, value || '', { 'class': 'tg-input' });
+  }
+  /* Projekt wählen (Einstempeln, Projektwechsel). Ergebnis: { project } oder null (abgebrochen) */
+  function projectDialog(title, current, required, projects) {
+    var tr = function (k, p) { return TG.i18n.t(k, p); };
+    var list = (projects || []).filter(function (p) { return p.code !== current; });
+    var sel = projectSelect(list, '', !required);
+    var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+    var body = h('div', { 'class': 'tg-form' }, current ? h('p', { 'class': 'tg-muted' }, tr('proj_current', { name: projectLabel(projects, current) })) : null, field(tr('f_project_l'), sel), errEl);
+    return modal(title, body, [{ label: tr('cancel'), value: null }, { label: tr('proj_ok'), primary: true, action: function (box, close) {
+      if (required && !sel.value) { errEl.textContent = tr('f_project_req'); errEl.removeAttribute('hidden'); return; }
+      close({ project: sel.value || null });
+    } }]);
+  }
+  /* Stempeln ohne Kiosk: Arbeitsort, optional Projekt und Notiz. o: { remote:{locations}, projects, requireProject }. Ergebnis: Body für /api/punch oder null */
+  function remoteDialog(o) {
+    var tr = function (k) { return TG.i18n.t(k); };
+    var locs = (o.remote && o.remote.locations && o.remote.locations.length) ? o.remote.locations : ['home', 'customer', 'trip'];
+    var loc = locs[0];
+    var box = h('div', { 'class': 'tg-choices tg-choices--row', role: 'radiogroup', 'aria-label': tr('remote_where') });
+    function renderLocs() {
+      mount(box, locs.map(function (l) {
+        return h('button', { type: 'button', role: 'radio', 'aria-checked': String(loc === l), 'class': 'tg-choice' + (loc === l ? ' is-active' : ''), 'data-loc': l, onclick: function () { loc = l; renderLocs(); } },
+          icon(l === 'home' ? 'home' : l === 'customer' ? 'users' : 'pin', 20), h('b', null, tr('loc_' + l)));
+      }));
+    }
+    renderLocs();
+    var projects = o.projects || [];
+    var sel = projects.length ? projectSelect(projects, '', !o.requireProject) : null;
+    var note = h('input', { type: 'text', maxlength: '255', 'class': 'tg-input', autocomplete: 'off', placeholder: tr('remote_note_ph') });
+    var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-hint' }, tr('remote_intro')), h('div', { 'class': 'tg-field' }, h('label', null, tr('remote_where')), box),
+      sel ? field(tr('f_project_l'), sel) : null, field(tr('f_note_l'), note), errEl);
+    return modal(tr('remote_title'), body, [{ label: tr('cancel'), value: null }, { label: tr('remote_go'), primary: true, action: function (b, close) {
+      if (sel && o.requireProject && !sel.value) { errEl.textContent = tr('f_project_req'); errEl.removeAttribute('hidden'); return; }
+      close({ action: 'in', remote: true, location: loc, project: sel && sel.value ? sel.value : undefined, note: note.value.trim() || undefined });
+    } }]);
+  }
+
+  TG.ui = { projectLabel: projectLabel, projectSelect: projectSelect, projectDialog: projectDialog, remoteDialog: remoteDialog, stateAlert: stateAlert, h: h, s: s, clear: clear, mount: mount, icon: icon, toast: toast, modal: modal, confirm: confirmDialog, vibrate: vibrate, beep: beep, debounce: debounce, field: field, select: selectEl, tabs: tabs, SVGNS: SVGNS };
 })(typeof self !== 'undefined' ? self : this);

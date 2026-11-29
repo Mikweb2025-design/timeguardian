@@ -20,6 +20,7 @@
     if (c === 'forbidden' || c === 'not_in_team') { return 'forbidden'; }
     if (c === 'unauthorized' || c === 'not_paired' || c === 'csrf' || err.status === 401) { return 'unpaired'; }
     if (c === 'future') { return 'future'; }
+    if (c === 'project_required' || c === 'remote_disabled' || c === 'validation') { return 'generic'; }
     return 'generic';
   }
 
@@ -55,6 +56,9 @@
         if (norm.mode == null) { norm.mode = S.status.mode; }
         if (!norm.weekTarget) { norm.weekTarget = S.status.weekTarget; }
         if (!norm.name) { norm.name = S.status.name; }
+        if (norm.projects === null) { norm.projects = S.status.projects; }
+        if (norm.requireProject === null) { norm.requireProject = S.status.requireProject; }
+        if (norm.remote === null) { norm.remote = S.status.remote; }
       }
       S.status = norm; S.fetchedAt = Date.now(); S.skew = core.skewOf(norm.serverNow, S.fetchedAt);
     }
@@ -224,9 +228,14 @@
       var actions = h('div', { 'class': 'tg-actions', id: 'tg-actions' });
       return h('section', { 'class': 'tg-card tg-status tg-status--' + st.state },
         st.name ? h('div', { 'class': 'tg-hello' }, t('hello', { name: st.name })) : null,
-        subEls.go, subEls.alert, resultEl, ringBox, stats, subEls.limit, actions);
+        subEls.go, subEls.alert, resultEl, curInfo(st), ringBox, stats, subEls.limit, actions);
     }
 
+    function curInfo(st) {
+      if ((st.state !== 'working' && st.state !== 'pause') || (!st.project && !st.location)) { return null; }
+      return h('div', { 'class': 'tg-badges tg-curinfo' }, st.project ? h('span', { 'class': 'tg-pill tg-pill--info' }, t('proj_now', { name: ui.projectLabel(st.projects || [], st.project) })) : null,
+        st.location ? h('span', { 'class': 'tg-pill tg-pill--remote' }, t('loc_' + st.location)) : null);
+    }
     function renderActions() {
       var box = root.document.getElementById('tg-actions');
       if (!box || !S.status) { return; }
@@ -235,8 +244,26 @@
       function big(label, icon, fn, cls) { var b = btn(label, icon, fn, true, cls); if (dis) { b.disabled = true; } return b; }
       function small(label, icon, fn, cls) { var b = btn(label, icon, fn, false, cls); if (dis) { b.disabled = true; } return b; }
       var codeUsable = !!code && !api.store('get', 'tg.done.' + code) && !(S.error && S.error.kind === 'expired');
+      var projects = st.projects || [];
       if (st.state === 'none' || st.state === 'done') {
-        items.push(codeUsable ? big(t('act_in'), 'play', function () { doPunch({ code: code }, 'in'); }, 'tg-btn--go') : big(t('scan_qr'), 'camera', openScanner, 'tg-btn--go'));
+        if (codeUsable && projects.length) {
+          // Projekt am Telefon wählen, dann mit dem gescannten Code einstempeln
+          var sel = ui.projectSelect(projects, '', !st.requireProject);
+          sel.id = 'tg-proj';
+          var perr = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+          items.push(h('div', { 'class': 'tg-field tg-field--center tg-projpick' }, h('label', { 'for': 'tg-proj' }, t('proj_pick_t')), sel, perr));
+          items.push(big(t('act_in'), 'play', function () {
+            if (st.requireProject && !sel.value) { perr.textContent = t('f_project_req'); perr.removeAttribute('hidden'); return; }
+            doPunch(sel.value ? { code: code, project: sel.value } : { code: code }, 'in');
+          }, 'tg-btn--go'));
+        } else {
+          items.push(codeUsable ? big(t('act_in'), 'play', function () { doPunch({ code: code }, 'in'); }, 'tg-btn--go') : big(t('scan_qr'), 'camera', openScanner, 'tg-btn--go'));
+        }
+        if (st.remote && st.remote.allowed) {
+          items.push(small(t('remote_btn'), 'pin', function () {
+            ui.remoteDialog(st).then(function (body) { if (body) { doPunch(body, 'in'); } });
+          }, 'tg-btn--remote'));
+        }
       } else if (st.state === 'working') {
         if (mode === 'pause') {
           items.push(big(t('act_pause'), 'pause', function () { doPunch({ action: 'pause' }, 'pause'); }, 'tg-btn--warn'));
@@ -247,6 +274,11 @@
       } else if (st.state === 'pause') {
         items.push(big(t('act_resume'), 'play', function () { doPunch({ action: 'resume' }, 'resume'); }, 'tg-btn--go'));
         items.push(small(t('act_end'), 'stop', function () { confirmEnd(); }));
+      }
+      if (st.state === 'working' && projects.length) {
+        items.push(small(t('proj_switch'), 'swap', function () {
+          ui.projectDialog(t('proj_switch_t'), st.project, st.requireProject, projects).then(function (r) { if (r) { doPunch({ action: 'switch', project: r.project }, 'switch'); } });
+        }));
       }
       if (st.state !== 'none' && st.state !== 'done') { items.push(h('button', { type: 'button', 'class': 'tg-link', onclick: openScanner }, ui.icon('qr', 18), t('scan_qr'))); }
       ui.mount(box, items);
@@ -328,8 +360,8 @@
     TG.app.registerSW();
     var prior = code ? api.store('get', 'tg.done.' + code) : null;
     refresh(false).then(function () {
-      if (code && !prior && S.status && !S.error) {
-        // Scan = Intention: automatisch stempeln (einmal je Code)
+      if (code && !prior && S.status && !S.error && !((S.status.projects || []).length && (S.status.state === 'none' || S.status.state === 'done'))) {
+        // Scan = Intention: automatisch stempeln (einmal je Code); mit Projekten wählt man vorher das Projekt
         return doPunch({ code: code }, 'in');
       }
       if (prior && S.status) { try { var r = JSON.parse(prior); if (Date.now() - r.ts < 120000) { S.result = r; render(); } } catch (e) { /* ignore */ } }

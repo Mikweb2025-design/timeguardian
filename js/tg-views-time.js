@@ -39,7 +39,8 @@
     return h('li', { 'class': 'tg-eline' + (e.running ? ' is-running' : '') },
       h('span', { 'class': 'tg-eline__t' }, e.startHM + '–' + (e.endHM || t('running'))),
       h('span', { 'class': 'tg-eline__m' }, F.hm(e.netMin) + (e.pauseMin ? ' · ' + t('pause_short') + ' ' + e.pauseMin + ' min' : '')),
-      e.project ? M.pill(e.project) : null,
+      e.project ? M.pill(M.projectName(e.project)) : null,
+      e.location ? M.pill(t('loc_' + e.location), 'remote') : null,
       e.source && e.source !== 'scan' ? h('span', { 'class': 'tg-eline__src' }, t('src_' + e.source)) : null,
       h('span', { 'class': 'tg-eline__a' }, act));
   }
@@ -61,26 +62,48 @@
 
     function runPunch(body, msgKey) {
       return function () {
-        sessionPunch(body).then(function () { ui.vibrate(30); ui.toast(t(msgKey), 'ok'); ctx.reload(); }, function (err) { ui.toast(err && err.message && err.code !== 'offline' ? err.message : t('err_offline_p'), 'err'); });
+        sessionPunch(body).then(function () { ui.vibrate(30); ui.toast(t(msgKey), 'ok'); ctx.reload(); }, function (err) { ui.toast(err && err.code === 'offline' ? t('err_offline_p') : M.valMsg(err), 'err'); });
       };
     }
     function actionButtons() {
       var s = st(), mode = me.conf.mode, out = [];
       var run = runPunch;
+      var cur = TG.main.S.me, projects = cur.projects || [];
       if (s.state === 'none' || s.state === 'done') {
         out.push(M.btn(t('act_in_scan'), 'camera', function () {
-          M.scanDialog().then(function (r) {
-            if (!r) { return; }
-            if (r.ok) { ui.vibrate(30); ui.toast(t('res_' + (r.res.action || 'in'), { time: F.clock(new Date().toISOString()) }), 'ok'); ctx.reload(); }
-            else { ui.toast(r.err && r.err.code === 'invalid_code' ? t('err_expired_p') : (r.err && r.err.message) || t('err_generic_p'), 'err'); }
+          // mit Projekten: erst Projekt wählen (Pflicht, wenn eingestellt), dann den Kiosk-Code scannen
+          var pre = projects.length ? M.projectDialog(t('proj_pick_t'), null, cur.requireProject, projects) : Promise.resolve({});
+          pre.then(function (extra) {
+            if (!extra) { return; }
+            M.scanDialog(extra.project ? { project: extra.project } : null).then(function (r) {
+              if (!r) { return; }
+              if (r.ok) { ui.vibrate(30); ui.toast(t('res_' + (r.res.action || 'in'), { time: F.clock(new Date().toISOString()) }), 'ok'); ctx.reload(); }
+              else { ui.toast(r.err && r.err.code === 'invalid_code' ? t('err_expired_p') : M.valMsg(r.err), 'err'); }
+            });
           });
         }, 'tg-btn--primary tg-btn--lg tg-btn--go'));
+        if (cur.remote && cur.remote.allowed) {
+          out.push(M.btn(t('remote_btn'), 'pin', function () {
+            M.remoteDialog(cur).then(function (body) {
+              if (!body) { return; }
+              sessionPunch(body).then(function () { ui.vibrate(30); ui.toast(t('res_in', { time: F.clock(new Date().toISOString()) }), 'ok'); ctx.reload(); }, function (err) { ui.toast(M.valMsg(err), 'err'); });
+            });
+          }, 'tg-btn--lg tg-btn--remote'));
+        }
       } else if (s.state === 'working') {
         if (mode === 'pause') { out.push(M.btn(t('act_pause'), 'pause', run({ action: 'pause' }, 'res_pause'), 'tg-btn--primary tg-btn--lg tg-btn--warn')); out.push(M.btn(t('act_end'), 'stop', function () { ui.confirm(t('confirm_end_t'), t('confirm_end_p'), t('act_end_do'), t('cancel')).then(function (ok) { if (ok) { run({ action: 'out' }, 'res_out')(); } }); }, 'tg-btn--lg')); }
         else { out.push(M.btn(t('act_out'), 'stop', function () { ui.confirm(t('confirm_end_t'), t('confirm_end_p'), t('act_end_do'), t('cancel')).then(function (ok) { if (ok) { run({ action: 'out' }, 'res_out')(); } }); }, 'tg-btn--primary tg-btn--lg tg-btn--stop')); }
       } else if (s.state === 'pause') {
         out.push(M.btn(t('act_resume'), 'play', run({ action: 'resume' }, 'res_resume'), 'tg-btn--primary tg-btn--lg tg-btn--go'));
         out.push(M.btn(t('act_end'), 'stop', run({ action: 'out' }, 'res_out'), 'tg-btn--lg'));
+      }
+      if (s.state === 'working' && projects.length) {
+        out.push(M.btn(t('proj_switch'), 'swap', function () {
+          M.projectDialog(t('proj_switch_t'), s.project, cur.requireProject, projects).then(function (r) {
+            if (!r) { return; }
+            sessionPunch({ action: 'switch', project: r.project }).then(function () { ui.toast(t('res_switch', { time: F.clock(new Date().toISOString()) }), 'ok'); ctx.reload(); }, function (err) { ui.toast(M.valMsg(err), 'err'); });
+          });
+        }, 'tg-btn--lg'));
       }
       return out;
     }
@@ -114,9 +137,14 @@
       ui.mount(kBal, kpiNode(t('balance'), F.sgn(bal), t('balance_asof', { date: cur.account.asOf ? F.day(cur.account.asOf) : '–' }), bal < 0 ? 'warn' : ''));
     }
     function kpiNode(l, v, sub, tone) { return M.kpi(l, v, sub, tone); }
+    function curInfo() {
+      var s = st();
+      if ((s.state !== 'working' && s.state !== 'pause') || (!s.project && !s.location)) { return null; }
+      return h('div', { 'class': 'tg-badges tg-curinfo' }, s.project ? M.pill(t('proj_now', { name: M.projectName(s.project) }), 'info') : null, s.location ? M.pill(t('loc_' + s.location), 'remote') : null);
+    }
 
     var greet = h('div', { 'class': 'tg-hero__text' },
-      h('div', { 'class': 'tg-hello' }, t('hello', { name: me.name })), h('div', { 'class': 'tg-muted' }, F.dayLong(F.today())), lineEl, alertSlot,
+      h('div', { 'class': 'tg-hello' }, t('hello', { name: me.name })), h('div', { 'class': 'tg-muted' }, F.dayLong(F.today())), curInfo(), lineEl, alertSlot,
       h('div', { 'class': 'tg-hero__actions' }, actionButtons()),
       h('div', { 'class': 'tg-hero__sub' }, M.btn(t('entry_new'), 'plus', function () { M.entryDialog(null).then(function (r) { if (r) { ui.toast(t('saved'), 'ok'); if (r.newViolations && r.newViolations.length) { ui.toast(r.newViolations.map(function (v) { return v.text; }).join(' '), 'warn', 7000); } ctx.reload(); } }); }, 'tg-btn--sm')),
       legend);
@@ -205,10 +233,12 @@
   /* ================= MONAT ================= */
   views.month = { title: 'nav_month', render: function (ctx) {
     var ym = ctx.params.m && /^\d{4}-\d{2}$/.test(ctx.params.m) ? ctx.params.m : core.ymOf(F.today());
-    return api.month(ym).then(function (mo) {
+    return Promise.all([api.month(ym), api.timesheet(ym).catch(function () { return null; })]).then(function (res) {
+      var mo = res[0], ts = res[1];
       var wrap = h('div', { 'class': 'tg-grid' });
       var label = core.fmtMonth(ym, TG.i18n.lang());
       ctx.setActions([M.btn(t('print'), 'print', function () { root.print(); }, 'tg-btn--sm'),
+        h('a', { 'class': 'tg-btn tg-btn--sm', href: api.timesheetPdfUrl(ym), download: '' }, ui.icon('doc', 16), t('ts_pdf')),
         h('a', { 'class': 'tg-btn tg-btn--sm', href: api.exportCsvUrl(ym, 'detail'), download: '' }, ui.icon('download', 16), t('csv')),
         h('a', { 'class': 'tg-btn tg-btn--sm', href: api.exportCsvUrl(ym, 'payroll'), download: '' }, ui.icon('download', 16), t('csv_payroll'))]);
       ctx.setPrint(h('div', { 'class': 'tg-printhead__in' }, h('b', null, label)));
@@ -216,6 +246,7 @@
       var bad = mo.violations.filter(function (v) { return v.level === 'verstoss'; }).length;
       wrap.appendChild(h('div', { 'class': 'tg-kpis' }, M.kpi(t('col_net'), F.hm(mo.netMin)), M.kpi(t('col_soll'), F.hm(mo.sollMin), mo.creditMin ? t('credit_n', { time: F.hm(mo.creditMin) }) : null),
         M.kpi(t('col_delta'), F.sgn(mo.deltaMin), null, mo.deltaMin < 0 ? 'warn' : ''), M.kpi(t('violations'), String(bad), t('hints_n', { n: mo.violations.length - bad }), bad ? 'bad' : '')));
+      if (ts) { wrap.appendChild(timesheetCard(ctx, ts, ym)); }
       var today = F.today();
       var items = mo.days.map(function (d) {
         var dn = F.dayNames()[d.dow];
@@ -230,6 +261,35 @@
       return wrap;
     });
   } };
+
+  /* Monatsabschluss: Stundenzettel als PDF, Bestätigung durch die Person, Freigabe durch den Chef */
+  var TS_TONE = { open: 'warn', confirmed: 'info', approved: 'ok' };
+  function signoffInfo(so) {
+    var out = [], tz = TG.main.S.me && TG.main.S.me.timezone, lang = TG.i18n.lang();
+    if (so.confirmedAt) { out.push(t('ts_confirmed_by', { name: so.confirmedByName || so.confirmedBy, date: core.fmtDateTime(so.confirmedAt, lang, tz) })); }
+    if (so.approvedAt) { out.push(t('ts_approved_by', { name: so.approvedByName || so.approvedBy, date: core.fmtDateTime(so.approvedAt, lang, tz) })); }
+    if (so.state === 'open' && so.reopenedAt) { out.push(t('ts_reopened_by', { name: so.reopenedByName || so.reopenedBy, date: core.fmtDateTime(so.reopenedAt, lang, tz) }) + (so.reopenReason ? ' (' + so.reopenReason + ')' : '')); }
+    return out;
+  }
+  function timesheetCard(ctx, ts, ym) {
+    var so = ts.signoff || { state: 'open' }, sum = ts.summary || {};
+    var acts = [h('a', { 'class': 'tg-btn tg-btn--primary', href: api.timesheetPdfUrl(ym), download: '' }, ui.icon('download', 18), t('ts_pdf')),
+      h('a', { 'class': 'tg-btn', href: api.timesheetPageUrl(ym), target: '_blank', rel: 'noopener' }, ui.icon('print', 18), t('ts_print'))];
+    if (ts.canConfirm) {
+      acts.push(M.btn(t('ts_confirm'), 'check', function () {
+        ui.confirm(t('ts_confirm_t'), t('ts_confirm_p', { month: core.fmtMonth(ym, TG.i18n.lang()) }), t('ts_confirm'), t('cancel')).then(function (ok) {
+          if (!ok) { return; }
+          api.confirmMonth(ym).then(function () { ui.toast(t('ts_confirmed'), 'ok'); ctx.reload(); }, function (e) { ui.toast(M.valMsg(e), 'err'); });
+        });
+      }, 'tg-btn--go'));
+    }
+    var hint = so.state === 'approved' ? t('ts_locked_hint') : (!so.ended ? t('ts_not_ended') : (so.state === 'confirmed' ? t('ts_wait_chef') : t('ts_confirm_hint')));
+    return M.card(t('ts_title'), [
+      h('div', { 'class': 'tg-tshead' }, M.pill(t('ts_state_' + so.state), TS_TONE[so.state]), so.locked ? M.pill(t('ts_locked'), 'bad') : null,
+        h('span', { 'class': 'tg-muted' }, t('ts_summary', { net: F.hm(sum.netMin || 0), soll: F.hm(sum.sollMin || 0), bal: F.sgn(sum.balanceMin || 0) }))),
+      signoffInfo(so).map(function (x) { return h('div', { 'class': 'tg-muted' }, x); }),
+      h('p', { 'class': 'tg-hint' }, hint), h('div', { 'class': 'tg-btnrow' }, acts)], null, 'tg-ts');
+  }
 
   /* ================= ZEITKONTO ================= */
   views.account = { title: 'nav_account', render: function (ctx) {
@@ -255,5 +315,5 @@
     });
   } };
 
-  TG.viewsTime = { entryLine: entryLine, table: table, dayFlag: dayFlag, kindLabel: kindLabel, chartLegend: chartLegend, weekDays: weekDays };
+  TG.viewsTime = { timesheetCard: timesheetCard, signoffInfo: signoffInfo, TS_TONE: TS_TONE, entryLine: entryLine, table: table, dayFlag: dayFlag, kindLabel: kindLabel, chartLegend: chartLegend, weekDays: weekDays };
 })(typeof self !== 'undefined' ? self : this);

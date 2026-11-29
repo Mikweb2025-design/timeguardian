@@ -44,5 +44,5 @@ unzip -l "$ZIP" | tail -n 1
 # App Store archive: tar.gz with exactly one top-level folder "timeguardian", no .git
 TGZ="$OUT/timeguardian-$VERSION.tar.gz"
 rm -f "$TGZ"
-(cd "$STAGE" && COPYFILE_DISABLE=1 tar -czf "$TGZ" timeguardian)
+(cd "$STAGE" && COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$TGZ" timeguardian)
 echo "$TGZ"

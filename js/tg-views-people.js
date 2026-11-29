@@ -7,6 +7,7 @@
   var views = TG.views = TG.views || {};
   var KINDS = ['vacation', 'sick', 'flex', 'trip'];
   var STATUS_TONE = { pending: 'warn', approved: 'ok', rejected: 'bad' };
+  var STATES = ['BW', 'BY', 'BE', 'BB', 'HB', 'HH', 'HE', 'MV', 'NI', 'NW', 'RP', 'SL', 'SN', 'ST', 'SH', 'TH'];
 
   function listOf(raw, key) { return TG.model.list(raw, key); }
   function rangeText(a) { return a.fromDay === a.toDay ? F.day(a.fromDay) : F.day(a.fromDay) + ' – ' + F.day(a.toDay); }
@@ -18,11 +19,13 @@
   /* ================= ABWESENHEITEN ================= */
   views.absences = { title: 'nav_absences', render: function (ctx) {
     var me = ctx.me, today = F.today();
-    var reqs = [api.absences('mine', core.addDays(today, -90), core.addDays(today, 400))];
+    var year = ctx.params.y && /^\d{4}$/.test(ctx.params.y) ? ctx.params.y : today.slice(0, 4);
+    var reqs = [api.absences('mine', core.addDays(today, -90), core.addDays(today, 400)), api.vacation(year).catch(function () { return null; })];
     if (me.isChef) { reqs.push(api.absences('pending')); reqs.push(api.absences('team', today, core.addDays(today, 60))); }
     return Promise.all(reqs).then(function (res) {
-      var mine = listOf(res[0], 'absences'), pending = me.isChef ? listOf(res[1], 'absences') : [], team = me.isChef ? listOf(res[2], 'absences') : [];
+      var mine = listOf(res[0], 'absences'), vac = res[1] && res[1].vacation, pending = me.isChef ? listOf(res[2], 'absences') : [], team = me.isChef ? listOf(res[3], 'absences') : [];
       var wrap = h('div', { 'class': 'tg-grid' });
+      if (vac) { wrap.appendChild(vacationCard(vac, function (y) { ctx.go('absences', { y: String(y) }); })); }
 
       if (me.isChef) {
         var pl = h('ul', { 'class': 'tg-reqs' });
@@ -45,7 +48,11 @@
       var submit = h('button', { type: 'submit', 'class': 'tg-btn tg-btn--primary' }, ui.icon('plus', 18), t('abs_send'));
       var form = h('form', { 'class': 'tg-form tg-form--wide', onsubmit: function (e) {
         e.preventDefault(); err.setAttribute('hidden', ''); submit.disabled = true;
-        api.addAbsence({ kind: kind.value, fromDay: from.value, toDay: to.value, note: note.value.trim() || undefined }).then(function () { ui.toast(t('abs_sent'), 'ok'); ctx.reload(); }, function (er) {
+        api.addAbsence({ kind: kind.value, fromDay: from.value, toDay: to.value, note: note.value.trim() || undefined }).then(function (r) {
+          var w = r && r.absence && r.absence.vacationWarning;
+          if (w && w.exceeds) { ui.toast(t('vac_exceeds', { days: String(w.days), left: String(w.left), year: String(w.year) }), 'warn', 9000); } else { ui.toast(t('abs_sent'), 'ok'); }
+          ctx.reload();
+        }, function (er) {
           submit.disabled = false;
           var m = er && er.data && er.data.fields ? er.data.fields.map(function (f) { return t('f_abs_' + f); }).join(' ') : M.valMsg(er);
           err.textContent = m; err.removeAttribute('hidden');
@@ -69,6 +76,21 @@
       return wrap;
     });
   } };
+
+  /* Urlaubskonto eines Jahres (eigene Sicht und Personendialog im Team) */
+  function vacationCard(v, onYear, title) {
+    var kpis = h('div', { 'class': 'tg-kpis tg-kpis--sm' },
+      M.kpi(t('vac_entitlement'), t('vac_d', { n: v.entitlement }), v.months < 12 ? t('vac_prorata', { m: v.months }) : (v.basis === 'person' ? t('vac_personal') : null)),
+      M.kpi(t('vac_carry'), t('vac_d', { n: v.carry }), v.carry ? (v.carryExpired ? t('vac_carry_expired', { n: v.carryExpired }) : t('vac_carry_until', { date: v.carryExpires ? F.day(v.carryExpires) : '–' })) : null),
+      M.kpi(t('vac_taken'), t('vac_d', { n: v.taken }), t('vac_planned_n', { n: v.planned })),
+      M.kpi(t('vac_pending'), t('vac_d', { n: v.pending })),
+      M.kpi(t('vac_remaining'), t('vac_d', { n: v.remaining }), v.pending ? t('vac_after_pending', { n: v.remainingAfterPending }) : null, v.remainingAfterPending < 0 ? 'bad' : (v.remaining <= 3 ? 'warn' : '')));
+    var nav = onYear ? M.periodNav(String(v.year), function () { onYear(v.year - 1); }, function () { onYear(v.year + 1); }, null) : null;
+    var notes = [];
+    if (v.carryAtRisk) { notes.push(h('div', { 'class': 'tg-banner tg-banner--warn' }, ui.icon('warn', 18), h('span', null, t('vac_at_risk', { n: v.carryAtRisk, date: v.carryExpires ? F.day(v.carryExpires) : '–' })))); }
+    notes.push(h('p', { 'class': 'tg-hint' }, t('vac_hint', { days: String(v.defaultDays), expiry: v.expiry ? v.expiry.split('-').reverse().join('.') + '.' : t('vac_never') })));
+    return M.card(title || t('vac_title'), [nav, kpis].concat(notes), null, 'tg-vac');
+  }
 
   /* ================= KORREKTUREN ================= */
   function diffRow(cur, prop) {
@@ -138,21 +160,92 @@
       var kids = [h('div', { 'class': 'tg-kpis tg-kpis--sm' }, M.kpi(t('col_net'), F.hm(p.netMin)), M.kpi(t('balance'), F.sgn((r.account && r.account.balanceMin) || 0)), M.kpi(t('state'), t('state_' + ((r.user && r.user.state && r.user.state.state) || 'none'))))];
       if (days.length) { kids.push(h('div', { 'class': 'tg-chartbox' }, TG.charts.bars(days, { W: 560, H: 220, dayTarget: 480, dayLimit: 600, showValues: true, label: p.name }))); }
       if (blocks.some(function (b) { return b.startMin !== null; })) { kids.push(h('div', { 'class': 'tg-chartbox' }, TG.charts.dayBlocks(blocks, { W: 560, H: 240, label: p.name }))); }
-      // Soll setzen
-      var wh = h('input', { type: 'number', min: '0', max: '60', step: '0.5', 'class': 'tg-input', placeholder: '40', inputmode: 'decimal' });
-      var mask = 31;
+      // Person einstellen: Soll, Arbeitstage, Stempeln ohne Kiosk, Urlaubsanspruch, Eintritt/Austritt, Bundesland
+      var cf = r.conf || {};
+      var wh = h('input', { type: 'number', min: '0', max: '60', step: '0.5', 'class': 'tg-input', placeholder: '40', inputmode: 'decimal', value: cf.weeklyMin != null ? String(Math.round(cf.weeklyMin / 6) / 10) : '' });
+      var mask = cf.daysMask != null ? cf.daysMask : 31;
       var boxes = F.dayNames().map(function (d, i) { return h('label', { 'class': 'tg-chk' }, h('input', { type: 'checkbox', checked: !!(mask & (1 << i)), 'data-bit': String(i) }), h('span', null, d)); });
+      var remoteCb = h('input', { type: 'checkbox', checked: !!cf.remoteOk, name: 'remoteOk' });
+      var vacIn = h('input', { type: 'number', min: '0', max: '60', step: '1', 'class': 'tg-input', inputmode: 'numeric', name: 'vacDays', value: cf.vacDays != null ? String(cf.vacDays) : '', placeholder: String((r.vacation && r.vacation.defaultDays) || 30) });
+      var entryIn = h('input', { type: 'date', 'class': 'tg-input', name: 'entryDay', value: cf.entryDay || '' });
+      var exitIn = h('input', { type: 'date', 'class': 'tg-input', name: 'exitDay', value: cf.exitDay || '' });
+      var stateSel = ui.select([['', t('person_state_company')]].concat(STATES.map(function (k) { return [k, k]; })), cf.state || '', { 'class': 'tg-input', name: 'state' });
       var saveErr = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
-      kids.push(h('div', { 'class': 'tg-targetform' }, h('h3', null, t('target_t')), h('div', { 'class': 'tg-row2' }, ui.field(t('target_week'), wh), h('div', { 'class': 'tg-field' }, h('label', null, t('target_days')), h('div', { 'class': 'tg-chks' }, boxes))), saveErr,
+      var vacBox = h('div');
+      function showVac(v) { ui.mount(vacBox, v ? [vacationCard(v, null, t('vac_title_y', { year: v.year })), carryForm(v)] : []); }
+      function carryForm(v) {
+        var cin = h('input', { type: 'number', min: '0', max: '60', step: '1', 'class': 'tg-input', inputmode: 'numeric', name: 'carry', value: v.carryManual ? String(v.carry) : '', placeholder: String(v.carry) });
+        var cerr = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+        return h('div', { 'class': 'tg-row2 tg-carry' }, ui.field(t('vac_carry_set', { year: v.year }), cin, t('vac_carry_set_h')), h('div', { 'class': 'tg-field' }, h('label', null, '\u00a0'),
+          M.btn(t('save'), 'check', function () {
+            cerr.setAttribute('hidden', '');
+            api.setCarry(p.uid, v.year, cin.value === '' ? null : parseInt(cin.value, 10)).then(function (rr) { ui.toast(t('saved'), 'ok'); showVac(rr.vacation); }, function (e) { cerr.textContent = M.valMsg(e); cerr.removeAttribute('hidden'); });
+          }, 'tg-btn--sm'), cerr));
+      }
+      kids.push(h('div', { 'class': 'tg-targetform' }, h('h3', null, t('target_t')),
+        h('div', { 'class': 'tg-row2' }, ui.field(t('target_week'), wh), h('div', { 'class': 'tg-field' }, h('label', null, t('target_days')), h('div', { 'class': 'tg-chks' }, boxes))),
+        h('label', { 'class': 'tg-switch' }, remoteCb, h('span', null, t('person_remote'))), h('div', { 'class': 'tg-hint' }, t('person_remote_h')),
+        h('div', { 'class': 'tg-row2' }, ui.field(t('person_vac'), vacIn, t('person_vac_h')), ui.field(t('person_state'), stateSel)),
+        h('div', { 'class': 'tg-row2' }, ui.field(t('person_entry'), entryIn), ui.field(t('person_exit'), exitIn)), saveErr,
         M.btn(t('save'), 'check', function () {
           if (!wh.value) { saveErr.textContent = t('target_need'); saveErr.removeAttribute('hidden'); return; }
           saveErr.setAttribute('hidden', '');
           var mk = 0; boxes.forEach(function (b, i) { if (b.querySelector('input').checked) { mk |= (1 << i); } });
-          api.setTarget(p.uid, { weeklyMin: Math.round(parseFloat(wh.value) * 60) || 0, daysMask: mk }).then(function () { ui.toast(t('saved'), 'ok'); }, function (e) { saveErr.textContent = M.valMsg(e); saveErr.removeAttribute('hidden'); });
-        }, 'tg-btn--sm')));
+          api.setTarget(p.uid, { weeklyMin: Math.round(parseFloat(wh.value) * 60) || 0, daysMask: mk, remoteOk: remoteCb.checked, vacDays: vacIn.value === '' ? null : parseInt(vacIn.value, 10),
+            entryDay: entryIn.value || null, exitDay: exitIn.value || null, state: stateSel.value || null }).then(function () {
+            ui.toast(t('saved'), 'ok');
+            return api.vacation(null, p.uid).then(function (vv) { showVac(vv.vacation); });
+          }, function (e) { saveErr.textContent = M.valMsg(e); saveErr.removeAttribute('hidden'); });
+        }, 'tg-btn--sm tg-btn--primary'), vacBox));
+      showVac(r.vacation);
       kids.push(h('h3', null, t('violations')), M.violationList(r.violations || []));
       ui.mount(body, kids);
     }, function (err) { ui.mount(body, M.errBox(err)); });
+  }
+
+  /* Monatsabschluss im Team: Stundenzettel je Person (PDF, freigeben, wieder öffnen), ZIP, Stunden pro Projekt */
+  function teamMonthCard(ctx) {
+    var ym = ctx.params.m && /^\d{4}-\d{2}$/.test(ctx.params.m) ? ctx.params.m : core.addMonths(core.ymOf(F.today()), -1);
+    var body = h('div', null, M.loading()), projBox = h('div');
+    function load() {
+      ui.mount(body, M.loading());
+      Promise.all([api.teamTimesheets(ym), api.teamProjects(ym).catch(function () { return null; })]).then(function (res) {
+        var list = res[0].people || [], pr = res[1];
+        var rows = list.map(function (p) {
+          var so = p.signoff || { state: 'open' }, acts = [h('a', { 'class': 'tg-btn tg-btn--sm', href: api.timesheetPdfUrl(ym, p.uid), download: '', title: t('ts_pdf') }, ui.icon('download', 16), 'PDF')];
+          if (p.canDecide && so.state !== 'approved' && so.ended) {
+            acts.push(M.btn(t('ts_approve'), 'check', function () {
+              var warn = so.state !== 'confirmed' ? t('ts_approve_unconfirmed') + ' ' : '';
+              ui.confirm(t('ts_approve_t'), warn + t('ts_approve_p', { name: p.name, month: core.fmtMonth(ym, TG.i18n.lang()) }), t('ts_approve'), t('cancel')).then(function (ok) {
+                if (ok) { api.approveMonth(p.uid, ym).then(function () { ui.toast(t('ts_approved'), 'ok'); load(); }, function (e) { ui.toast(M.valMsg(e), 'err'); }); }
+              });
+            }, 'tg-btn--sm tg-btn--primary'));
+          }
+          if (p.canDecide && so.state !== 'open') {
+            acts.push(M.btn(t('ts_reopen'), 'refresh', function () {
+              noteDialog(t('ts_reopen_t'), t('ts_reopen_reason'), t('ts_reopen'), true).then(function (n) {
+                if (n === null) { return; }
+                api.reopenMonth(p.uid, ym, n).then(function () { ui.toast(t('ts_reopened'), 'ok'); load(); }, function (e) { ui.toast(M.valMsg(e), 'err'); });
+              });
+            }, 'tg-btn--sm'));
+          }
+          return { cells: [{ node: h('b', null, p.name) }, { node: M.pill(t('ts_state_' + so.state), VT().TS_TONE[so.state]) }, { node: h('span', { 'class': 'tg-muted' }, VT().signoffInfo(so).join(' · ') || '–') }, { node: h('span', { 'class': 'tg-btnrow' }, acts) }] };
+        });
+        var done = list.filter(function (p) { return p.signoff && p.signoff.state === 'approved'; }).length;
+        ui.mount(body, [h('p', { 'class': 'tg-hint' }, t('ts_team_hint', { done: done, n: list.length })),
+          list.length ? VT().table([[t('col_person')], [t('col_status')], [t('ts_col_info')], ['']], rows, 'tg-table--ts') : M.empty(t('team_none'), 'users')]);
+        if (pr) {
+          var prow = (pr.rows || []).map(function (x) { return { cells: [{ node: h('b', null, x.project ? (x.projectName && x.projectName !== x.project ? x.project + ' · ' + x.projectName : x.project) : t('no_project')) }, x.name, F.hm(x.netMin)] }; });
+          ui.mount(projBox, M.card(t('proj_team_t', { month: core.fmtMonth(ym, TG.i18n.lang()) }), [
+            (pr.totals || []).length ? h('div', { 'class': 'tg-chartbox' }, TG.charts.hBars(pr.totals.map(function (x) { return { name: x.project ? (x.projectName || x.project) : t('no_project'), value: x.netMin }; }), { W: 560 })) : M.empty(t('proj_none_month'), 'folder'),
+            prow.length ? VT().table([[t('f_project_l')], [t('col_person')], [t('col_net')]], prow) : null,
+            h('div', { 'class': 'tg-btnrow' }, h('a', { 'class': 'tg-btn tg-btn--sm', href: api.teamExportUrl(ym, 'projects'), download: '' }, ui.icon('download', 16), t('csv_projects')))], null, 'tg-section--table'));
+        }
+      }, function (err) { ui.mount(body, M.errBox(err, load)); });
+    }
+    load();
+    var nav = M.periodNav(core.fmtMonth(ym, TG.i18n.lang()), function () { ctx.go('team', { m: core.addMonths(ym, -1) }); }, function () { ctx.go('team', { m: core.addMonths(ym, 1) }); }, null);
+    return h('div', { 'class': 'tg-grid tg-grid--sub' }, M.card(t('ts_team_t'), [nav, body], h('a', { 'class': 'tg-btn tg-btn--sm tg-btn--primary', href: api.teamZipUrl(ym), download: '' }, ui.icon('download', 16), t('ts_zip')), 'tg-section--table tg-ts-team'), projBox);
   }
 
   views.team = { title: 'nav_team', chef: true, render: function (ctx) {
@@ -177,7 +270,8 @@
       people.forEach(function (p) {
         pres.appendChild(h('li', null, h('button', { type: 'button', 'class': 'tg-person tg-person--' + p.state, onclick: function () { personDialog(p, ov.week, ctx); } },
           h('span', { 'class': 'tg-avatar' }, core.initials(p.name)), h('span', { 'class': 'tg-person__n' }, p.name),
-          h('span', { 'class': 'tg-person__s' }, p.state === 'working' ? t('present_since', { time: F.clock(p.since) }) : t('state_' + p.state)))));
+          h('span', { 'class': 'tg-person__s' }, p.state === 'working' ? t('present_since', { time: F.clock(p.since) }) : t('state_' + p.state)),
+          h('span', { 'class': 'tg-person__v' }, t('vac_left_short', { n: p.vacationLeft != null ? p.vacationLeft : '–' }) + (p.remoteOk ? ' · ' + t('remote_short') : '')))));
       });
       wrap.appendChild(M.card(t('present_t'), people.length ? pres : M.empty(t('team_none'), 'users')));
 
@@ -191,6 +285,7 @@
         wrap.appendChild(M.card(t('team_net'), h('div', { 'class': 'tg-chartbox' }, TG.charts.hBars(people.map(function (p) { return { name: p.name, value: p.netMin, flag: p.violations && p.violations.verstoss ? 'bad' : p.netMin > 2880 ? 'hint' : '' }; }), { W: 560, target: 2400, limit: 2880, targetLabel: '40 h', limitLabel: '48 h' }))));
       }
       wrap.appendChild(M.card(t('violations_week'), M.violationList(ov.violations, true)));
+      wrap.appendChild(teamMonthCard(ctx));
       var top = ov.topOvertime || [];
       wrap.appendChild(M.card(t('top_overtime'), top.length ? h('ol', { 'class': 'tg-rank' }, top.map(function (o) { return h('li', null, h('span', null, o.name), h('b', { 'class': o.balanceMin < 0 ? 'tg-neg' : 'tg-pos' }, F.sgn(o.balanceMin))); })) : M.empty(t('none'), 'info')));
       return wrap;

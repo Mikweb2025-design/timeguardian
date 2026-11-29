@@ -15,6 +15,10 @@
 * Time account with overtime balance, public holidays per federal state, part-time targets
 * Absence requests (vacation, sick, flex time, business trip) with approval and calendar entry
 * Correction requests with an append-only change log
+* Monthly timesheet PDF with employee confirmation and manager approval, ZIP export
+* Annual vacation account with pro rata entitlement, carry-over and expiry
+* Optional clocking in without the kiosk (home office, customer, business trip)
+* Projects and cost centres with project switch and hours per project
 * Live warnings by Nextcloud notification, weekly report for managers
 * Team overview for managers, CSV and JSON export, dashboard widget
 * Optional integrations: calendar, Deck, Talk, signed webhook
@@ -28,12 +32,16 @@ Roles come from Nextcloud groups configured in the admin settings. Nextcloud adm
 * Zeitkonto mit Überstundensaldo, Feiertage je Bundesland, Teilzeit-Soll
 * Abwesenheitsanträge (Urlaub, Krank, Gleitzeit, Dienstreise) mit Genehmigung und Kalendereintrag
 * Korrekturanträge mit unveränderlichem Änderungsprotokoll
+* Monatlicher Arbeitszeitnachweis als PDF mit Bestätigung und Freigabe, ZIP-Export
+* Urlaubskonto mit anteiligem Anspruch, Resturlaub und Verfall
+* Optional Stempeln ohne Kiosk (Homeoffice, Kunde, Dienstreise)
+* Projekte und Kostenstellen mit Projektwechsel und Stunden pro Projekt
 * Live-Warnungen per Nextcloud-Benachrichtigung, Wochenbericht für Chefs
 * Team-Übersicht für Chefs, CSV- und JSON-Export, Dashboard-Widget
 * Optionale Integrationen: Kalender, Deck, Talk, signierter Webhook
 
 Rollen kommen aus Nextcloud-Gruppen, die in den Admin-Einstellungen festgelegt werden. Nextcloud-Administratoren sind nicht automatisch Chef.]]></description>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
     <licence>agpl</licence>
     <author>TimeGuardian contributors</author>
     <namespace>TimeGuardian</namespace>

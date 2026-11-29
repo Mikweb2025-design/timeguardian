@@ -31,7 +31,7 @@
         name: raw.name || null,
         project: obj.project || raw.project || null,
         location: obj.location || raw.location || null,
-        projects: Array.isArray(raw.projects) ? raw.projects : null,
+        projects: Array.isArray(raw.projects) ? model.projects(raw.projects) : null,
         requireProject: raw.requireProject === undefined ? null : !!raw.requireProject,
         remote: raw.remote && typeof raw.remote === 'object' ? { allowed: !!raw.remote.allowed, locations: Array.isArray(raw.remote.locations) ? raw.remote.locations : ['home', 'customer', 'trip'] } : null
       };
