@@ -30,6 +30,7 @@ REPO_URL='https://github.com/Mikweb2025-design/timeguardian'
 PATTERN="$(printf 'dan%s|mich%s|mik%s' iele elin web)"
 LEAK=0
 while IFS= read -r -d '' f; do
+	[ "$(basename "$f")" = "README.md" ] && continue  # author site links are intentional and public
 	if sed "s#$REPO_URL##g" "$f" | grep -qiE "$PATTERN"; then echo "forbidden reference in: $f" >&2; LEAK=1; fi
 done < <(find "$DEST" -type f -print0)
 [ "$LEAK" = 0 ] || exit 1

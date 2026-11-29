@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-11-29
+
+Monthly PDF timesheet with employee confirmation and chef approval (audit log, reopen on correction request).
+Annual vacation entitlement: pro-rata, part-time, carry-over (default expiry 31.3), balance per employee/team/PDF/export.
+Remote punching (home office/client/travel + note), enabled per person by chef + global switch (default off).
+Projects/cost centres: chef-managed list, optional, selection at punch-in, mid-day change, report by project.
+
 ## [0.1.5] - 2026-11-19
 
 Break and working duration are shown clearly and correctly; forgotten breaks are caught.
