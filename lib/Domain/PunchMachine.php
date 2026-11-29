@@ -16,7 +16,9 @@ final class PunchMachine {
 	public const OUT = 'out';
 	public const PAUSE = 'pause';
 	public const RESUME = 'resume';
-	public const ACTIONS = ['in', 'out', 'pause', 'resume'];
+	/** close the running segment and open a new one with another project at the same minute (no break) */
+	public const SWITCH = 'switch';
+	public const ACTIONS = ['in', 'out', 'pause', 'resume', 'switch'];
 
 	public const NONE = 'none';
 	public const WORKING = 'working';
@@ -31,7 +33,7 @@ final class PunchMachine {
 
 	public static function allowed(string $state, string $action): bool {
 		return (($state === self::NONE || $state === self::DONE) && $action === self::IN)
-			|| ($state === self::WORKING && ($action === self::PAUSE || $action === self::OUT))
+			|| ($state === self::WORKING && ($action === self::PAUSE || $action === self::OUT || $action === self::SWITCH))
 			|| ($state === self::ON_PAUSE && ($action === self::RESUME || $action === self::OUT));
 	}
 
@@ -40,7 +42,7 @@ final class PunchMachine {
 			throw new TgException('invalid_transition', [], ['state' => $state]);
 		}
 		return match ($action) {
-			self::IN, self::RESUME => self::WORKING,
+			self::IN, self::RESUME, self::SWITCH => self::WORKING,
 			self::PAUSE => self::ON_PAUSE,
 			default => self::DONE,
 		};
@@ -58,6 +60,25 @@ final class PunchMachine {
 			return ['endTs' => max(intdiv($pauseAtTs, 60) * 60, $startTs + 60), 'pauseMin' => $pauseMin];
 		}
 		return ['endTs' => max(intdiv($now, 60) * 60, $startTs + 60), 'pauseMin' => $pauseMin + $breakMin];
+	}
+
+	/**
+	 * Project switch: the running segment ends at the current minute and the next one starts at the same minute, so
+	 * the change is neither a break nor a gap. The new project must differ from the old one.
+	 * @return array{endTs:int,startTs:int}
+	 */
+	public static function switchAt(int $startTs, int $now, ?string $oldProject, ?string $newProject): array {
+		if ($newProject === null || $newProject === '') {
+			throw new TgException('validation', ['project']);
+		}
+		if ($newProject === $oldProject) {
+			throw new TgException('validation', ['project_same']);
+		}
+		$minute = intdiv($now, 60) * 60;
+		if ($minute <= $startTs) {
+			throw new TgException('too_fast');
+		}
+		return ['endTs' => $minute, 'startTs' => $minute];
 	}
 
 	/**
@@ -93,7 +114,7 @@ final class PunchMachine {
 			return self::NONE;
 		}
 		return match ($last['action']) {
-			self::IN, self::RESUME => self::WORKING,
+			self::IN, self::RESUME, self::SWITCH => self::WORKING,
 			self::PAUSE => self::ON_PAUSE,
 			self::OUT => Tz::day((int)$last['at'], $tz) === Tz::day($now, $tz) ? self::DONE : self::NONE,
 			default => self::NONE,

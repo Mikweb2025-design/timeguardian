@@ -29,6 +29,7 @@ class CorrectionService {
 		private AccessService $access,
 		private AuditService $audit,
 		private EffectsService $effects,
+		private SignoffService $signoffs,
 		private ITimeFactory $time,
 	) {
 	}
@@ -186,6 +187,16 @@ class CorrectionService {
 		$c = $this->corrections->find($id);
 		$entry = null;
 		if ($status === 'approved') {
+			// a correction of an approved (locked) month reopens that month: it has to be confirmed and approved again
+			$cur = $this->entryOrNull((int)$c->getEntryId());
+			if ($cur !== null) {
+				$tz = $this->config->tz();
+				$days = [$cur->getDay()];
+				if ($c->getProposedStart() !== null) {
+					$days[] = Tz::day((int)$c->getProposedStart(), $tz);
+				}
+				$this->signoffs->reopenForCorrection($actor, $c->getUid(), $days, $id);
+			}
 			$entry = $this->entryService->applyCorrection($c, $actor);
 		}
 		$this->audit->log($actor, $c->getUid(), 'correction.' . $status, 'correction', $id, ['status' => 'pending'], ['status' => $status]);

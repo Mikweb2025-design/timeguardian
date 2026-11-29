@@ -23,7 +23,7 @@ final class ReportTest extends TestCase {
 		$tz = Tz::zone('Europe/Berlin');
 		$now = Tz::wall('2026-11-17', 12 * 60, $tz);
 		$v = Report::entryView($this->e(7, '2026-11-17', '08:02', '16:31', 30), $now, $tz, '2026-11-17', true);
-		$this->assertSame(['id', 'uid', 'day', 'start', 'end', 'startHM', 'endHM', 'pauseMin', 'netMin', 'running', 'project', 'note', 'source', 'createdAt', 'updatedAt', 'editable'], array_keys($v));
+		$this->assertSame(['id', 'uid', 'day', 'start', 'end', 'startHM', 'endHM', 'pauseMin', 'netMin', 'running', 'project', 'note', 'source', 'location', 'remote', 'createdAt', 'updatedAt', 'editable'], array_keys($v));
 		$this->assertSame('2026-11-17T07:02:00Z', $v['start']);
 		$this->assertSame('08:02', $v['startHM']);
 		$this->assertSame('16:31', $v['endHM']);

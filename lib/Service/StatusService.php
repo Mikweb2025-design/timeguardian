@@ -11,6 +11,7 @@ use OCA\TimeGuardian\Db\EntryMapper;
 use OCA\TimeGuardian\Db\StampMapper;
 use OCA\TimeGuardian\Domain\Dates;
 use OCA\TimeGuardian\Domain\PunchMachine;
+use OCA\TimeGuardian\Domain\RemotePunch;
 use OCA\TimeGuardian\Domain\Report;
 use OCA\TimeGuardian\Domain\Tz;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -23,12 +24,13 @@ class StatusService {
 		private UserConfService $userConf,
 		private ConfigService $config,
 		private AccessService $access,
+		private ProjectService $projects,
 		private ITimeFactory $time,
 	) {
 	}
 
 	/**
-	 * @return array{state:string,since:?string,openEntryId:?int,pauseSince:?string,now:string}
+	 * @return array{state:string,since:?string,openEntryId:?int,project:?string,location:?string,pauseSince:?string,now:string}
 	 */
 	public function state(string $uid): array {
 		$now = $this->time->getTime();
@@ -49,7 +51,13 @@ class StatusService {
 		$since = null;
 		$pauseSince = null;
 		if ($state === PunchMachine::WORKING) {
-			$since = ($last !== null && in_array($last->getAction(), [PunchMachine::IN, PunchMachine::RESUME], true)) ? (int)$last->getAtTs() : ($open === null ? null : (int)$open->getStartTs());
+			if ($last !== null && $last->getAction() === PunchMachine::SWITCH) {
+				// a project switch continues the working block: count from the last clock-in / resume
+				$blk = $this->stamps->lastOfActions($uid, [PunchMachine::IN, PunchMachine::RESUME]);
+				$since = $blk !== null ? (int)$blk->getAtTs() : ($open === null ? null : (int)$open->getStartTs());
+			} else {
+				$since = ($last !== null && in_array($last->getAction(), [PunchMachine::IN, PunchMachine::RESUME], true)) ? (int)$last->getAtTs() : ($open === null ? null : (int)$open->getStartTs());
+			}
 		} elseif ($state === PunchMachine::ON_PAUSE) {
 			$pauseSince = $last === null ? null : (int)$last->getAtTs();
 			$since = $open === null ? null : (int)$open->getStartTs();
@@ -60,6 +68,8 @@ class StatusService {
 			'state' => $state,
 			'since' => Dates::isoOrNull($since),
 			'openEntryId' => $open === null ? null : (int)$open->getId(),
+			'project' => ($open !== null && $state !== PunchMachine::DONE && $state !== PunchMachine::NONE) ? $open->getProject() : null,
+			'location' => ($open !== null && $state !== PunchMachine::DONE && $state !== PunchMachine::NONE) ? $open->getLocation() : null,
 			'pauseSince' => Dates::isoOrNull($pauseSince),
 			'now' => Dates::iso($now),
 		];
@@ -107,6 +117,11 @@ class StatusService {
 			'weekNetMin' => $week,
 			'targetMin' => $conf['weeklyMin'],
 			'limitMin' => 2880,
+			'project' => $state['project'],
+			'location' => $state['location'],
+			'projects' => $this->projects->list(true),
+			'requireProject' => $this->config->requireProject() && $this->projects->hasActive(),
+			'remote' => ['allowed' => $this->userConf->remoteAllowed($uid), 'locations' => RemotePunch::LOCATIONS],
 		];
 	}
 }

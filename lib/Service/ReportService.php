@@ -12,6 +12,8 @@ use OCA\TimeGuardian\Db\CorrectionMapper;
 use OCA\TimeGuardian\Db\EntryMapper;
 use OCA\TimeGuardian\Domain\Balance;
 use OCA\TimeGuardian\Domain\Dates;
+use OCA\TimeGuardian\Domain\Projects;
+use OCA\TimeGuardian\Domain\RemotePunch;
 use OCA\TimeGuardian\Domain\Report;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
@@ -31,6 +33,9 @@ class ReportService {
 		private StatusService $status,
 		private AccessService $access,
 		private DeviceService $devices,
+		private ProjectService $projects,
+		private VacationService $vacation,
+		private SignoffService $signoffs,
 		private ITimeFactory $time,
 	) {
 	}
@@ -69,7 +74,7 @@ class ReportService {
 		$state ??= $this->status->state($uid);
 		$entries = array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $from, $to));
 		$abs = Balance::expandAbsences($this->approved($uid, $from, $to), $from, $to);
-		return Report::days($from, $to, $entries, $this->violations->range($uid, $from, $to), $abs, $this->userConf->get($uid), $this->config->state(), $tz, $this->userConf->langOf($uid), $this->today(), $this->status->clip($state, $now), $own);
+		return Report::days($from, $to, $entries, $this->violations->range($uid, $from, $to), $abs, $this->userConf->get($uid), $this->userConf->stateOf($uid), $tz, $this->userConf->langOf($uid), $this->today(), $this->status->clip($state, $now), $own);
 	}
 
 	/** API shape of one entry (the viewer is not the owner: not editable) */
@@ -105,7 +110,10 @@ class ReportService {
 			array_push($viol, ...$d['violations']);
 		}
 		$entries = array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $r[0], $r[1]));
-		return ['ym' => $ym, 'from' => $r[0], 'to' => $r[1]] + Report::totals($days) + ['days' => $days, 'violations' => $viol, 'byProject' => Report::byProject($entries, $this->time->getTime())];
+		$names = $this->projects->names();
+		$byProject = array_map(fn ($p) => $p + ['projectName' => $p['project'] === '' ? '' : ($names[$p['project']] ?? $p['project'])], Report::byProject($entries, $this->time->getTime()));
+		return ['ym' => $ym, 'from' => $r[0], 'to' => $r[1]] + Report::totals($days) + ['days' => $days, 'violations' => $viol, 'byProject' => $byProject,
+			'signoff' => $this->signoffs->view($uid, $ym)];
 	}
 
 	public function account(string $uid): array {
@@ -121,7 +129,7 @@ class ReportService {
 		$since = $first === null ? $today : max($first, $floor);
 		$conf = $this->userConf->get($uid);
 		$net = Report::netByDay(array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $since, $through)));
-		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->config->state(), $net, $this->approved($uid, $since, $through));
+		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->userConf->stateOf($uid), $net, $this->approved($uid, $since, $through));
 		return $a;
 	}
 
@@ -161,7 +169,10 @@ class ReportService {
 			'week' => $week,
 			'account' => $account,
 			'deviceCount' => $this->devices->count($uid),
-			'projects' => $this->config->projects(),
+			'projects' => $this->projects->list(true),
+			'requireProject' => $this->config->requireProject() && $this->projects->hasActive(),
+			'remote' => ['allowed' => $this->userConf->remoteAllowed($uid), 'locations' => RemotePunch::LOCATIONS],
+			'vacation' => $this->vacation->summary($uid),
 			'features' => [
 				'calendar' => $this->config->integration('calendar') || $this->config->integration('absence_calendar'),
 				'deck' => $this->config->integration('deck'),
@@ -208,6 +219,8 @@ class ReportService {
 				'netMin' => $tot['netMin'],
 				'sollMin' => $tot['sollMin'],
 				'balanceMin' => $acc['balanceMin'],
+				'vacationLeft' => $this->vacation->summary($uid)['remaining'],
+				'remoteOk' => $this->userConf->get($uid)['remoteOk'],
 				'days' => array_map(fn ($d) => ['day' => $d['day'], 'netMin' => $d['netMin']], $days),
 				'violations' => [
 					'verstoss' => count(array_filter($mine, fn ($v) => $v['level'] === 'verstoss')),
@@ -245,12 +258,35 @@ class ReportService {
 			array_push($entries, ...$d['entries']);
 			array_push($viol, ...$d['violations']);
 		}
+		$conf = $this->userConf->get($target);
 		return [
 			'user' => ['uid' => $target, 'name' => $this->access->displayName($target), 'state' => $state],
 			'entries' => $entries,
 			'days' => $days,
 			'violations' => $viol,
 			'account' => $this->account($target),
+			'conf' => ['weeklyMin' => $conf['weeklyMin'], 'daysMask' => $conf['daysMask'], 'remoteOk' => $conf['remoteOk'], 'vacDays' => $conf['vacDays'],
+				'entryDay' => $conf['entryDay'], 'exitDay' => $conf['exitDay'], 'state' => $conf['state']],
+			'vacation' => $this->vacation->account($target),
 		];
+	}
+
+	/**
+	 * Hours per project and person of a month for a manager (all visible team members).
+	 * @return array{ym:string,rows:list<array>,totals:list<array>,projects:list<array>}
+	 */
+	public function teamProjects(string $chef, mixed $ym): array {
+		$ym = ($ym === null || $ym === '') ? substr($this->today(), 0, 7) : $ym;
+		$r = Dates::monthRange($ym);
+		if ($r === null) {
+			throw new TgException('validation', ['ym']);
+		}
+		$uids = array_values(array_filter($this->access->memberUids(), fn ($u) => $this->access->policy()->canView($chef, $u)));
+		$rows = array_map(fn ($e) => $e->toRow(), $this->entries->findRangeForUsers($uids, $r[0], $r[1]));
+		$people = [];
+		foreach ($uids as $u) {
+			$people[$u] = $this->access->displayName($u);
+		}
+		return ['ym' => $ym] + Projects::report(Projects::minutesByPerson($rows, $this->time->getTime()), $this->projects->names(), $people) + ['projects' => $this->projects->list(false)];
 	}
 }

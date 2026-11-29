@@ -10,9 +10,9 @@ namespace OCA\TimeGuardian\Service;
 use OCA\TimeGuardian\AppInfo\Application;
 use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\QrSigner;
-use OCA\TimeGuardian\Domain\Sanitize;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
+use OCA\TimeGuardian\Domain\Vacation;
 use OCA\TimeGuardian\Domain\Validator;
 use OCA\TimeGuardian\Domain\Webhook;
 use OCP\IAppConfig;
@@ -92,20 +92,26 @@ class ConfigService {
 		return $d >= 30 && $d <= 3650 ? $d : 730;
 	}
 
-	/** @return list<string> */
-	public function projects(): array {
-		$j = json_decode($this->str('projects', '[]'), true);
-		if (!is_array($j)) {
-			return [];
-		}
-		$out = [];
-		foreach ($j as $p) {
-			$t = Sanitize::text($p, 64);
-			if ($t !== '' && !in_array($t, $out, true)) {
-				$out[] = $t;
-			}
-		}
-		return array_slice($out, 0, 100);
+	/** punch-in needs a project when projects exist */
+	public function requireProject(): bool {
+		return $this->str('require_project', '0') === '1';
+	}
+
+	/** global switch for clocking in without the kiosk (each person must be enabled as well) */
+	public function remotePunch(): bool {
+		return $this->str('remote_punch', '0') === '1';
+	}
+
+	/** default annual vacation entitlement for a 5-day week */
+	public function vacationDays(): int {
+		$d = (int)$this->str('vacation_days', (string)Vacation::DEFAULT_DAYS);
+		return $d >= 0 && $d <= Vacation::MAX_DAYS ? $d : Vacation::DEFAULT_DAYS;
+	}
+
+	/** 'MM-DD' on which the carry-over expires, '' = never */
+	public function vacationExpiry(): string {
+		$v = $this->str('vacation_expiry', Vacation::DEFAULT_EXPIRY);
+		return Vacation::validExpiry($v) ? $v : Vacation::DEFAULT_EXPIRY;
 	}
 
 	public function selfApproval(): bool {
@@ -167,8 +173,11 @@ class ConfigService {
 			'defaultWeeklyMin' => $this->defaultWeeklyMin(),
 			'defaultDaysMask' => $this->defaultDaysMask(),
 			'retentionDays' => $this->retentionDays(),
-			'projects' => $this->projects(),
 			'selfApproval' => $this->selfApproval(),
+			'requireProject' => $this->requireProject(),
+			'remotePunch' => $this->remotePunch(),
+			'vacationDays' => $this->vacationDays(),
+			'vacationExpiry' => $this->vacationExpiry(),
 			'liveWarnings' => $this->liveWarnings(),
 			'integrations' => [
 				'notifications' => $this->integration('notifications'),
@@ -226,23 +235,14 @@ class ConfigService {
 			}
 			return (is_int($v) && $v >= 30 && $v <= 3650) ? $v : null;
 		}, 'retention_days');
-		$take('projects', function ($v) {
-			if (is_string($v)) {
-				$v = preg_split('/[\r\n,]+/', $v) ?: [];
+		$take('vacationDays', function ($v) {
+			if (is_string($v) && ctype_digit($v)) {
+				$v = (int)$v;
 			}
-			if (!is_array($v) || count($v) > 100) {
-				return null;
-			}
-			$out = [];
-			foreach ($v as $p) {
-				$t = Sanitize::text($p, 64);
-				if ($t !== '' && !in_array($t, $out, true)) {
-					$out[] = $t;
-				}
-			}
-			return $out;
-		}, 'projects', fn ($v) => json_encode($v, JSON_UNESCAPED_UNICODE));
-		foreach (['selfApproval' => 'self_approval', 'liveWarnings' => 'live_warnings'] as $k => $store) {
+			return (is_int($v) && $v >= 0 && $v <= Vacation::MAX_DAYS) ? $v : null;
+		}, 'vacation_days');
+		$take('vacationExpiry', fn ($v) => Vacation::validExpiry($v) ? $v : null, 'vacation_expiry', fn ($v) => (string)$v);
+		foreach (['selfApproval' => 'self_approval', 'liveWarnings' => 'live_warnings', 'requireProject' => 'require_project', 'remotePunch' => 'remote_punch'] as $k => $store) {
 			$take($k, fn ($v) => is_bool($v) ? $v : (in_array($v, ['0', '1', 0, 1], true) ? (bool)$v : null), $store, fn ($v) => $v ? '1' : '0');
 		}
 		if (array_key_exists('integrations', $in)) {

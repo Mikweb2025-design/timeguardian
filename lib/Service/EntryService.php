@@ -30,6 +30,8 @@ class EntryService {
 		private EffectsService $effects,
 		private AuditService $audit,
 		private AccessService $access,
+		private ProjectService $projects,
+		private SignoffService $signoffs,
 		private ITimeFactory $time,
 	) {
 	}
@@ -43,6 +45,7 @@ class EntryService {
 			'project' => $e->getProject(),
 			'note' => $e->getNote(),
 			'source' => $e->getSource(),
+			'location' => $e->getLocation(),
 		];
 	}
 
@@ -101,11 +104,18 @@ class EntryService {
 		$this->access->assertMember($uid);
 		$now = $this->time->getTime();
 		$tz = $this->config->tz();
-		$v = Validator::entry($in, $now, $tz, $this->config->projects());
+		$v = Validator::entry($in, $now, $tz);
+		$proj = $this->projects->resolve($v['entry']['project']);
+		if ($proj === false) {
+			$v['ok'] = false;
+			$v['errors'][] = 'project';
+		}
 		if (!$v['ok']) {
 			throw new TgException('validation', $v['errors']);
 		}
 		$x = $v['entry'];
+		$x['project'] = $proj;
+		$this->signoffs->assertUnlocked($uid, $x['day'], Tz::day($x['endTs'], $tz));
 		if ($this->entries->findOverlap($uid, $x['startTs'], $x['endTs']) !== null) {
 			throw new TgException('overlap');
 		}
@@ -136,11 +146,19 @@ class EntryService {
 		}
 		$now = $this->time->getTime();
 		$tz = $this->config->tz();
-		$v = Validator::entryUpdate($in, ['day' => $e->getDay(), 'startTs' => (int)$e->getStartTs(), 'endTs' => $e->getEndTs(), 'pauseMin' => $e->getPauseMin(), 'project' => $e->getProject(), 'note' => $e->getNote()], $now, $tz, $this->config->projects());
+		$this->signoffs->assertUnlocked($uid, $e->getDay(), $e->getDay());
+		$v = Validator::entryUpdate($in, ['day' => $e->getDay(), 'startTs' => (int)$e->getStartTs(), 'endTs' => $e->getEndTs(), 'pauseMin' => $e->getPauseMin(), 'project' => $e->getProject(), 'note' => $e->getNote()], $now, $tz);
+		$proj = $this->projects->resolve($v['entry']['project'], $e->getProject());
+		if ($proj === false) {
+			$v['ok'] = false;
+			$v['errors'][] = 'project';
+		}
 		if (!$v['ok']) {
 			throw new TgException('validation', $v['errors']);
 		}
 		$x = $v['entry'];
+		$x['project'] = $proj;
+		$this->signoffs->assertUnlocked($uid, $x['day'], Tz::day($x['endTs'], $tz));
 		if ($this->entries->findOverlap($uid, $x['startTs'], $x['endTs'], $id) !== null) {
 			throw new TgException('overlap');
 		}
@@ -163,6 +181,7 @@ class EntryService {
 	public function delete(string $uid, int $id): void {
 		$e = $this->own($uid, $id);
 		$this->assertEditable($e);
+		$this->signoffs->assertUnlocked($uid, $e->getDay(), $e->getDay());
 		$before = $this->snapshot($e);
 		$day = $e->getDay();
 		$this->entries->delete($e);

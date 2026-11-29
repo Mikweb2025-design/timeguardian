@@ -20,6 +20,16 @@ use OCP\AppFramework\Db\Entity;
  * @method void setMode(string $mode)
  * @method ?string getLang()
  * @method void setLang(?string $lang)
+ * @method int getRemoteOk()
+ * @method void setRemoteOk(int $remoteOk)
+ * @method ?int getVacDays()
+ * @method void setVacDays(?int $vacDays)
+ * @method ?string getEntryDay()
+ * @method void setEntryDay(?string $entryDay)
+ * @method ?string getExitDay()
+ * @method void setExitDay(?string $exitDay)
+ * @method ?string getState()
+ * @method void setState(?string $state)
  * @method ?string getStateCache()
  * @method void setStateCache(?string $stateCache)
  */
@@ -30,6 +40,11 @@ class UserConf extends Entity {
 	protected string $mode = 'simple';
 	protected ?string $lang = null;
 	protected ?string $stateCache = null;
+	protected int $remoteOk = 0;
+	protected ?int $vacDays = null;
+	protected ?string $entryDay = null;
+	protected ?string $exitDay = null;
+	protected ?string $state = null;
 
 	public function __construct() {
 		$this->addType('uid', 'string');
@@ -38,5 +53,10 @@ class UserConf extends Entity {
 		$this->addType('mode', 'string');
 		$this->addType('lang', 'string');
 		$this->addType('stateCache', 'string');
+		$this->addType('remoteOk', 'integer');
+		$this->addType('vacDays', 'integer');
+		$this->addType('entryDay', 'string');
+		$this->addType('exitDay', 'string');
+		$this->addType('state', 'string');
 	}
 }

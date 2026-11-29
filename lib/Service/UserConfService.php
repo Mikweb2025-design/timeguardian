@@ -9,28 +9,50 @@ namespace OCA\TimeGuardian\Service;
 
 use OCA\TimeGuardian\Db\UserConf;
 use OCA\TimeGuardian\Db\UserConfMapper;
+use OCA\TimeGuardian\Domain\Dates;
+use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\Messages;
+use OCA\TimeGuardian\Domain\RemotePunch;
 use OCA\TimeGuardian\Domain\TgException;
+use OCA\TimeGuardian\Domain\Vacation;
 use OCA\TimeGuardian\Domain\Validator;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 
-/** Per user settings: weekly target, working days, punch mode, language. Defaults come from the admin settings. */
+/** Per user settings: weekly target, working days, punch mode, language, remote punching, vacation data. Defaults come from the admin settings. */
 class UserConfService {
 	public function __construct(
 		private UserConfMapper $mapper,
 		private ConfigService $config,
 		private IUserManager $users,
 		private IFactory $l10n,
+		private AuditService $audit,
 	) {
 	}
 
-	/** @return array{weeklyMin:int,daysMask:int,mode:string,lang:?string} */
-	public function get(string $uid): array {
-		$c = $this->mapper->findByUid($uid);
+	/** @return array{weeklyMin:int,daysMask:int,mode:string,lang:?string,remoteOk:bool,vacDays:?int,entryDay:?string,exitDay:?string,state:?string} */
+	private function shape(?UserConf $c): array {
 		return $c === null
-			? ['weeklyMin' => $this->config->defaultWeeklyMin(), 'daysMask' => $this->config->defaultDaysMask(), 'mode' => 'simple', 'lang' => null]
-			: ['weeklyMin' => $c->getWeeklyMin(), 'daysMask' => $c->getDaysMask(), 'mode' => $c->getMode(), 'lang' => $c->getLang()];
+			? ['weeklyMin' => $this->config->defaultWeeklyMin(), 'daysMask' => $this->config->defaultDaysMask(), 'mode' => 'simple', 'lang' => null,
+				'remoteOk' => false, 'vacDays' => null, 'entryDay' => null, 'exitDay' => null, 'state' => null]
+			: ['weeklyMin' => $c->getWeeklyMin(), 'daysMask' => $c->getDaysMask(), 'mode' => $c->getMode(), 'lang' => $c->getLang(),
+				'remoteOk' => $c->getRemoteOk() === 1, 'vacDays' => $c->getVacDays(), 'entryDay' => $c->getEntryDay(), 'exitDay' => $c->getExitDay(),
+				'state' => ($c->getState() !== null && in_array($c->getState(), Holidays::STATES, true)) ? $c->getState() : null];
+	}
+
+	/** @return array{weeklyMin:int,daysMask:int,mode:string,lang:?string,remoteOk:bool,vacDays:?int,entryDay:?string,exitDay:?string,state:?string} */
+	public function get(string $uid): array {
+		return $this->shape($this->mapper->findByUid($uid));
+	}
+
+	/** federal state for the public holidays of this person (own setting, else the company's) */
+	public function stateOf(string $uid): string {
+		return $this->get($uid)['state'] ?? $this->config->state();
+	}
+
+	/** may this person clock in without the kiosk (global switch AND personal switch) */
+	public function remoteAllowed(string $uid): bool {
+		return RemotePunch::allowed($this->config->remotePunch(), $this->get($uid)['remoteOk']);
 	}
 
 	/**
@@ -41,10 +63,7 @@ class UserConfService {
 		$rows = $this->mapper->findByUids($uids);
 		$out = [];
 		foreach ($uids as $uid) {
-			$c = $rows[$uid] ?? null;
-			$out[$uid] = $c === null
-				? ['weeklyMin' => $this->config->defaultWeeklyMin(), 'daysMask' => $this->config->defaultDaysMask(), 'mode' => 'simple', 'lang' => null]
-				: ['weeklyMin' => $c->getWeeklyMin(), 'daysMask' => $c->getDaysMask(), 'mode' => $c->getMode(), 'lang' => $c->getLang()];
+			$out[$uid] = $this->shape($rows[$uid] ?? null);
 		}
 		return $out;
 	}
@@ -90,10 +109,58 @@ class UserConfService {
 		return $this->get($uid);
 	}
 
-	/** manager sets the target of somebody */
-	public function setTarget(string $uid, array $in): array {
+	/**
+	 * Manager sets the person settings of somebody: target, working days, remote punching, vacation entitlement,
+	 * join/leave dates, federal state. Missing keys keep their value; null clears the optional ones.
+	 */
+	public function setTarget(string $uid, array $in, ?string $actor = null): array {
 		$bad = [];
+		$before = $this->get($uid);
 		$c = $this->row($uid);
+		if (array_key_exists('remoteOk', $in)) {
+			$v = $in['remoteOk'];
+			if (is_bool($v) || in_array($v, [0, 1, '0', '1'], true)) {
+				$c->setRemoteOk($v ? 1 : 0);
+			} else {
+				$bad[] = 'remoteOk';
+			}
+		}
+		if (array_key_exists('vacDays', $in)) {
+			$v = $in['vacDays'];
+			if ($v === null || $v === '') {
+				$c->setVacDays(null);
+			} else {
+				if (is_string($v) && ctype_digit($v)) {
+					$v = (int)$v;
+				}
+				(is_int($v) && $v >= 0 && $v <= Vacation::MAX_DAYS) ? $c->setVacDays($v) : $bad[] = 'vacDays';
+			}
+		}
+		foreach (['entryDay' => 'setEntryDay', 'exitDay' => 'setExitDay'] as $k => $set) {
+			if (array_key_exists($k, $in)) {
+				$v = $in[$k];
+				if ($v === null || $v === '') {
+					$c->$set(null);
+				} elseif (Dates::validDay($v)) {
+					$c->$set($v);
+				} else {
+					$bad[] = $k;
+				}
+			}
+		}
+		if ($c->getEntryDay() !== null && $c->getExitDay() !== null && $c->getExitDay() < $c->getEntryDay()) {
+			$bad[] = 'exitDay';
+		}
+		if (array_key_exists('state', $in)) {
+			$v = $in['state'];
+			if ($v === null || $v === '') {
+				$c->setState(null);
+			} elseif (is_string($v) && in_array(strtoupper($v), Holidays::STATES, true)) {
+				$c->setState(strtoupper($v));
+			} else {
+				$bad[] = 'state';
+			}
+		}
 		if (array_key_exists('weeklyMin', $in)) {
 			$v = Validator::weeklyMin($in['weeklyMin']);
 			$v === null ? $bad[] = 'weeklyMin' : $c->setWeeklyMin($v);
@@ -103,10 +170,15 @@ class UserConfService {
 			$v === null ? $bad[] = 'daysMask' : $c->setDaysMask($v);
 		}
 		if ($bad !== []) {
-			throw new TgException('validation', $bad);
+			throw new TgException('validation', array_values(array_unique($bad)));
 		}
 		$this->mapper->update($c);
-		return $this->get($uid);
+		$after = $this->get($uid);
+		if ($actor !== null && $after !== $before) {
+			$keys = ['weeklyMin', 'daysMask', 'remoteOk', 'vacDays', 'entryDay', 'exitDay', 'state'];
+			$this->audit->log($actor, $uid, 'conf.update', 'conf', null, array_intersect_key($before, array_flip($keys)), array_intersect_key($after, array_flip($keys)));
+		}
+		return $after;
 	}
 
 	/** language for texts addressed to this user: own setting, else the Nextcloud language, else de */

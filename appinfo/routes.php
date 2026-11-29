@@ -56,7 +56,23 @@ return [
 		['name' => 'team#person', 'url' => '/api/team/person/{uid}', 'verb' => 'GET', 'requirements' => ['uid' => '[^/]+']],
 		['name' => 'team#setTarget', 'url' => '/api/team/person/{uid}/target', 'verb' => 'PUT', 'requirements' => ['uid' => '[^/]+']],
 		['name' => 'team#export', 'url' => '/api/team/export.csv', 'verb' => 'GET'],
+		['name' => 'team#projects', 'url' => '/api/team/projects', 'verb' => 'GET'],
+		['name' => 'vacation#setCarry', 'url' => '/api/team/person/{uid}/vacation', 'verb' => 'PUT', 'requirements' => ['uid' => '[^/]+']],
+		['name' => 'timesheet#team', 'url' => '/api/team/timesheets', 'verb' => 'GET'],
+		['name' => 'timesheet#zip', 'url' => '/api/team/timesheets.zip', 'verb' => 'GET'],
 		['name' => 'team#audit', 'url' => '/api/audit', 'verb' => 'GET'],
+
+		// ---- projects / vacation / monthly timesheet ----------------------------------------------------------
+		['name' => 'project#index', 'url' => '/api/projects', 'verb' => 'GET'],
+		['name' => 'project#create', 'url' => '/api/projects', 'verb' => 'POST'],
+		['name' => 'project#update', 'url' => '/api/projects/{id}', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],
+		['name' => 'vacation#show', 'url' => '/api/vacation', 'verb' => 'GET'],
+		['name' => 'timesheet#show', 'url' => '/api/timesheet', 'verb' => 'GET'],
+		['name' => 'timesheet#pdf', 'url' => '/api/timesheet.pdf', 'verb' => 'GET'],
+		['name' => 'timesheet#confirm', 'url' => '/api/timesheet/confirm', 'verb' => 'POST'],
+		['name' => 'timesheet#approve', 'url' => '/api/timesheet/approve', 'verb' => 'POST'],
+		['name' => 'timesheet#reopen', 'url' => '/api/timesheet/reopen', 'verb' => 'POST'],
+		['name' => 'timesheet#page', 'url' => '/timesheet', 'verb' => 'GET'],
 
 		// ---- export / kiosk / admin ---------------------------------------------------------------------------
 		['name' => 'export#csv', 'url' => '/api/export.csv', 'verb' => 'GET'],

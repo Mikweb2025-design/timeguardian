@@ -24,6 +24,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setProject(?string $project)
  * @method ?string getNote()
  * @method void setNote(?string $note)
+ * @method ?string getLocation()
+ * @method void setLocation(?string $location)
  * @method string getSource()
  * @method void setSource(string $source)
  * @method ?int getCreatedAt()
@@ -40,6 +42,7 @@ class Entry extends Entity {
 	protected ?string $project = null;
 	protected ?string $note = null;
 	protected string $source = 'scan';
+	protected ?string $location = null;
 	protected ?int $createdAt = null;
 	protected ?int $updatedAt = null;
 
@@ -52,6 +55,7 @@ class Entry extends Entity {
 		$this->addType('project', 'string');
 		$this->addType('note', 'string');
 		$this->addType('source', 'string');
+		$this->addType('location', 'string');
 		$this->addType('createdAt', 'integer');
 		$this->addType('updatedAt', 'integer');
 	}
@@ -68,6 +72,7 @@ class Entry extends Entity {
 			'project' => $this->project,
 			'note' => $this->note,
 			'source' => $this->source,
+			'location' => $this->location,
 			'createdAt' => (int)$this->createdAt,
 			'updatedAt' => (int)$this->updatedAt,
 		];

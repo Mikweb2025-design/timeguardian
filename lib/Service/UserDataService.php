@@ -12,9 +12,11 @@ use OCA\TimeGuardian\Db\AuditMapper;
 use OCA\TimeGuardian\Db\CorrectionMapper;
 use OCA\TimeGuardian\Db\DeviceMapper;
 use OCA\TimeGuardian\Db\EntryMapper;
+use OCA\TimeGuardian\Db\MonthSignoffMapper;
 use OCA\TimeGuardian\Db\PairMapper;
 use OCA\TimeGuardian\Db\StampMapper;
 use OCA\TimeGuardian\Db\UserConfMapper;
+use OCA\TimeGuardian\Db\VacYearMapper;
 use OCA\TimeGuardian\Db\ViolationMapper;
 
 /** Removes everything stored about a user (UserDeletedEvent) and applies the retention period. */
@@ -29,6 +31,8 @@ class UserDataService {
 		private AuditMapper $audit,
 		private UserConfMapper $conf,
 		private ViolationMapper $violations,
+		private VacYearMapper $vacYears,
+		private MonthSignoffMapper $signoffs,
 	) {
 	}
 
@@ -42,6 +46,8 @@ class UserDataService {
 		$this->audit->deleteByUid($uid);
 		$this->conf->deleteByUid($uid);
 		$this->violations->deleteByUid($uid);
+		$this->vacYears->deleteByUid($uid);
+		$this->signoffs->deleteByUid($uid);
 	}
 
 	public function revokeDevices(string $uid): void {
@@ -61,6 +67,7 @@ class UserDataService {
 			'audit' => $this->audit->deleteOlderThan($cutTs),
 			'devices' => $this->devices->deleteStale($nowTs),
 			'pairs' => $this->pairs->deleteExpired($nowTs),
+			'signoffs' => $this->signoffs->deleteOlderThan(substr($cutDay, 0, 7)),
 		];
 	}
 }

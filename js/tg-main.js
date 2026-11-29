@@ -72,13 +72,14 @@
   }
 
   /* ---------- Manuelle Buchung / Bearbeiten (mit Regelvorschau) ---------- */
-  var FIELD_MSG = { day: 'f_day', day_future: 'f_day_future', day_old: 'f_day_old', start: 'f_time', end: 'f_time', order: 'f_order', future: 'f_future', pause: 'f_pause', pause_long: 'f_pause', project: 'f_project', reason: 'f_reason', entryId: 'f_entry' };
+  var FIELD_MSG = { location: 'f_location', project_same: 'f_project_same', day: 'f_day', day_future: 'f_day_future', day_old: 'f_day_old', start: 'f_time', end: 'f_time', order: 'f_order', future: 'f_future', pause: 'f_pause', pause_long: 'f_pause', project: 'f_project', reason: 'f_reason', entryId: 'f_entry' };
   function valMsg(err) {
     if (err && err.code === 'validation' && err.data && Array.isArray(err.data.fields) && err.data.fields.length) {
       return err.data.fields.map(function (f) { return t(FIELD_MSG[f] || 'f_generic'); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' ');
     }
     if (err && err.code === 'overlap') { return t('err_overlap'); }
     if (err && err.code === 'locked') { return t('err_locked'); }
+    if (err && err.code === 'month_locked') { return t('err_month_locked'); }
     return (err && err.message && err.message !== err.code) ? err.message : t('err_generic_p');
   }
   function entryDialog(entry, opts) {
@@ -89,8 +90,9 @@
     var startIn = h('input', { type: 'time', value: entry ? entry.startHM : '', 'class': 'tg-input', step: '60' });
     var endIn = h('input', { type: 'time', value: entry && entry.endHM ? entry.endHM : '', 'class': 'tg-input', step: '60' });
     var pauseIn = h('input', { type: 'number', min: '0', max: '600', step: '5', value: entry ? String(entry.pauseMin) : '0', 'class': 'tg-input', inputmode: 'numeric' });
-    var projList = h('datalist', { id: 'tg-proj-list' }, (me.projects || []).map(function (p) { return h('option', { value: p }); }));
-    var projIn = h('input', { type: 'text', maxlength: '64', value: entry && entry.project ? entry.project : '', list: 'tg-proj-list', 'class': 'tg-input', autocomplete: 'off' });
+    var projList = null, projIn;
+    if ((me.projects || []).length) { projIn = projectSelect(me.projects, entry && entry.project ? entry.project : '', true); }
+    else { projIn = h('input', { type: 'text', maxlength: '64', value: entry && entry.project ? entry.project : '', 'class': 'tg-input', autocomplete: 'off' }); }
     var noteIn = h('input', { type: 'text', maxlength: '255', value: entry && entry.note ? entry.note : '', 'class': 'tg-input', autocomplete: 'off' });
     var prev = h('div', { 'class': 'tg-preview', 'aria-live': 'polite' });
     var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
@@ -123,11 +125,11 @@
     [dayIn, startIn, endIn, pauseIn].forEach(function (i) { i.addEventListener('input', ui.debounce(update, 120)); i.addEventListener('change', update); });
     var body = h('div', { 'class': 'tg-form' },
       ui.field(t('f_day_l'), dayIn), h('div', { 'class': 'tg-row2' }, ui.field(t('f_start'), startIn), ui.field(t('f_end'), endIn)),
-      ui.field(t('f_pause_l'), pauseIn, t('f_pause_h')), ui.field(t('f_project_l'), projIn), projList, ui.field(t('f_note_l'), noteIn),
+      ui.field(t('f_pause_l'), pauseIn, t('f_pause_h')), ui.field(t('f_project_l'), projIn), ui.field(t('f_note_l'), noteIn),
       h('div', { 'class': 'tg-preview-wrap' }, h('div', { 'class': 'tg-preview-t' }, t('preview_t')), prev), errEl);
     update();
     var save = function (boxEl, close) {
-      var b = { day: dayIn.value, start: startIn.value, end: endIn.value, pauseMin: parseInt(pauseIn.value, 10) || 0, project: projIn.value.trim() || null, note: noteIn.value.trim() || null };
+      var b = { day: dayIn.value, start: startIn.value, end: endIn.value, pauseMin: parseInt(pauseIn.value, 10) || 0, project: String(projIn.value || '').trim() || null, note: noteIn.value.trim() || null };
       errEl.setAttribute('hidden', '');
       var sb = boxEl.querySelector('.tg-btn--primary'); sb.disabled = true;
       (isEdit ? api.updateEntry(entry.id, b) : api.addEntry(b)).then(function (res) { close(res); }, function (err) { sb.disabled = false; errEl.textContent = valMsg(err); errEl.removeAttribute('hidden'); });
@@ -151,15 +153,61 @@
     } }]);
   }
 
+  /* ---------- Projekte ---------- */
+  function projectName(code) {
+    if (!code) { return ''; }
+    var p = ((S.me && S.me.projects) || []).filter(function (x) { return x.code === code; })[0];
+    return p ? (p.name && p.name !== p.code ? p.code + ' · ' + p.name : p.code) : code;
+  }
+  function projectSelect(projects, value, allowEmpty) {
+    var opts = (allowEmpty ? [['', t('no_project')]] : []).concat(projects.map(function (p) { return [p.code, p.name && p.name !== p.code ? p.code + ' · ' + p.name : p.code]; }));
+    if (value && !projects.some(function (p) { return p.code === value; })) { opts.push([value, value]); }
+    return ui.select(opts, value || '', { 'class': 'tg-input' });
+  }
+  /* Projekt wählen (Einstempeln mit Pflichtprojekt, Projektwechsel). Ergebnis: Code oder null (abgebrochen) */
+  function projectDialog(title, current, required, projects) {
+    var list = projects || (S.me && S.me.projects) || [];
+    var sel = projectSelect(list.filter(function (p) { return p.code !== current; }), '', !required);
+    var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+    var body = h('div', { 'class': 'tg-form' }, current ? h('p', { 'class': 'tg-muted' }, t('proj_current', { name: projectName(current) })) : null, ui.field(t('f_project_l'), sel), errEl);
+    return ui.modal(title, body, [{ label: t('cancel'), value: null }, { label: t('proj_ok'), primary: true, action: function (box, close) {
+      if (required && !sel.value) { errEl.textContent = t('f_project_req'); errEl.removeAttribute('hidden'); return; }
+      close({ project: sel.value || null });
+    } }]);
+  }
+  /* Stempeln ohne Kiosk: Arbeitsort, optional Projekt und Notiz. Ergebnis: Body für /api/punch oder null */
+  function remoteDialog(me) {
+    var locs = (me.remote && me.remote.locations && me.remote.locations.length) ? me.remote.locations : ['home', 'customer', 'trip'];
+    var loc = locs[0];
+    var box = h('div', { 'class': 'tg-choices', role: 'radiogroup', 'aria-label': t('remote_where') });
+    function renderLocs() {
+      ui.mount(box, locs.map(function (l) {
+        return h('button', { type: 'button', role: 'radio', 'aria-checked': String(loc === l), 'class': 'tg-choice' + (loc === l ? ' is-active' : ''), onclick: function () { loc = l; renderLocs(); } },
+          ui.icon(l === 'home' ? 'home' : l === 'customer' ? 'users' : 'pin', 20), h('b', null, t('loc_' + l)));
+      }));
+    }
+    renderLocs();
+    var projects = me.projects || [];
+    var sel = projects.length ? projectSelect(projects, '', !me.requireProject) : null;
+    var note = h('input', { type: 'text', maxlength: '255', 'class': 'tg-input', autocomplete: 'off', placeholder: t('remote_note_ph') });
+    var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-hint' }, t('remote_intro')), h('div', { 'class': 'tg-field' }, h('label', null, t('remote_where')), box),
+      sel ? ui.field(t('f_project_l'), sel) : null, ui.field(t('f_note_l'), note), errEl);
+    return ui.modal(t('remote_title'), body, [{ label: t('cancel'), value: null }, { label: t('remote_go'), primary: true, action: function (b, close) {
+      if (sel && me.requireProject && !sel.value) { errEl.textContent = t('f_project_req'); errEl.removeAttribute('hidden'); return; }
+      close({ action: 'in', remote: true, location: loc, project: sel && sel.value ? sel.value : undefined, note: note.value.trim() || undefined });
+    } }]);
+  }
+
   /* ---------- Scan-Dialog (Einstempeln am Rechner/Telefon mit Session) ---------- */
-  function scanDialog() {
+  function scanDialog(extra) {
     return new Promise(function (resolve) {
       var finished = false, sc, m;
       sc = TG.scanner.create({ onText: function (text) {
         var r = core.parseScanText(text);
         if (!r || r.kind !== 'punch') { return t('scan_unknown'); }
         finished = true;
-        api.req('POST', '/api/punch', { body: { code: r.code }, device: 'never' }).then(function (res) { resolve({ ok: true, res: res }); }, function (err) { resolve({ ok: false, err: err }); });
+        api.req('POST', '/api/punch', { body: Object.assign({ code: r.code }, extra || {}), device: 'never' }).then(function (res) { resolve({ ok: true, res: res }); }, function (err) { resolve({ ok: false, err: err }); });
         if (m) { m.close(null); }
         return true;
       } });
@@ -277,6 +325,6 @@
   }
 
   TG.main = { S: S, F: F, kpi: kpi, card: card, pill: pill, empty: empty, loading: loading, errBox: errBox, btn: btn, periodNav: periodNav, violationList: violationList,
-    ruleText: ruleText, entryDialog: entryDialog, correctionDialog: correctionDialog, scanDialog: scanDialog, valMsg: valMsg, go: go, reloadMe: reloadMe, renderNav: renderNav, boot: boot };
+    ruleText: ruleText, entryDialog: entryDialog, correctionDialog: correctionDialog, scanDialog: scanDialog, projectName: projectName, projectSelect: projectSelect, projectDialog: projectDialog, remoteDialog: remoteDialog, valMsg: valMsg, go: go, reloadMe: reloadMe, renderNav: renderNav, boot: boot };
   TG.app.ready(function () { if (doc.getElementById('tg-root') && doc.getElementById('tg-root').getAttribute('data-page') === 'main') { TG.main.boot(); } });
 })(typeof self !== 'undefined' ? self : this);

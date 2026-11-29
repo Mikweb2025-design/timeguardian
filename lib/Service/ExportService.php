@@ -16,12 +16,13 @@ use OCA\TimeGuardian\Db\StampMapper;
 use OCA\TimeGuardian\Db\ViolationMapper;
 use OCA\TimeGuardian\Domain\Csv;
 use OCA\TimeGuardian\Domain\Dates;
+use OCA\TimeGuardian\Domain\Projects;
 use OCA\TimeGuardian\Domain\Report;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
 use OCP\AppFramework\Utility\ITimeFactory;
 
-/** CSV (detail + payroll) and the GDPR JSON export. */
+/** CSV (detail, payroll, projects) and the GDPR JSON export. */
 class ExportService {
 	public function __construct(
 		private ReportService $reports,
@@ -36,12 +37,18 @@ class ExportService {
 		private AuditMapper $audit,
 		private ViolationMapper $violations,
 		private DeviceService $deviceService,
+		private ProjectService $projects,
+		private VacationService $vacation,
+		private SignoffService $signoffs,
 		private ITimeFactory $time,
 	) {
 	}
 
-	private const DETAIL_HEAD = ['uid', 'name', 'date', 'weekday', 'start', 'end', 'pause_min', 'net_min', 'project', 'note', 'source'];
-	private const PAYROLL_HEAD = ['uid', 'name', 'month', 'target_min', 'net_min', 'credit_min', 'delta_min', 'vacation_days', 'sick_days', 'flex_days', 'trip_days', 'holidays', 'balance_end_min'];
+	private const DETAIL_HEAD = ['uid', 'name', 'date', 'weekday', 'start', 'end', 'pause_min', 'net_min', 'project', 'note', 'source', 'project_name', 'location'];
+	private const PAYROLL_HEAD = ['uid', 'name', 'month', 'target_min', 'net_min', 'credit_min', 'delta_min', 'vacation_days', 'sick_days', 'flex_days', 'trip_days', 'holidays', 'balance_end_min',
+		'remote_days', 'vacation_entitlement', 'vacation_taken', 'vacation_remaining', 'signoff'];
+	private const PROJECT_HEAD = ['month', 'project', 'project_name', 'uid', 'name', 'net_min'];
+	public const FORMATS = ['detail', 'payroll', 'projects'];
 	private const WEEKDAYS = [
 		'de' => ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
 		'en' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -64,9 +71,12 @@ class ExportService {
 		$lang = $this->userConf->langOf($uid);
 		$now = $this->time->getTime();
 		$rows = [];
+		$names = $this->projects->names();
 		foreach ($this->entries->findRange($uid, $from, $to) as $e) {
 			$v = Report::entryView($e->toRow(), $now, $tz, $e->getDay(), true);
-			$rows[] = [$uid, $name, $e->getDay(), self::WEEKDAYS[$lang][Dates::dow($e->getDay())], $v['startHM'], $v['endHM'] ?? '', $v['pauseMin'], $v['netMin'], $v['project'] ?? '', $v['note'] ?? '', $v['source']];
+			$p = $v['project'] ?? '';
+			$rows[] = [$uid, $name, $e->getDay(), self::WEEKDAYS[$lang][Dates::dow($e->getDay())], $v['startHM'], $v['endHM'] ?? '', $v['pauseMin'], $v['netMin'], $p, $v['note'] ?? '', $v['source'],
+				$p === '' ? '' : ($names[$p] ?? $p), $v['location'] ?? ''];
 		}
 		return $rows;
 	}
@@ -85,10 +95,36 @@ class ExportService {
 			}
 		}
 		$bal = $this->reports->accountThrough($uid, $to)['balanceMin'];
-		return [$uid, $this->access->displayName($uid), substr($from, 0, 7), $tot['sollMin'], $tot['netMin'], $tot['creditMin'], $tot['deltaMin'], $cnt['vacation'], $cnt['sick'], $cnt['flex'], $cnt['trip'], $hol, $bal];
+		$remote = 0;
+		foreach ($days as $d) {
+			foreach ($d['entries'] as $e) {
+				if (!empty($e['remote'])) {
+					$remote++;
+					break;
+				}
+			}
+		}
+		$vac = $this->vacation->account($uid, (int)substr($from, 0, 4));
+		$so = $this->signoffs->view($uid, substr($from, 0, 7));
+		return [$uid, $this->access->displayName($uid), substr($from, 0, 7), $tot['sollMin'], $tot['netMin'], $tot['creditMin'], $tot['deltaMin'], $cnt['vacation'], $cnt['sick'], $cnt['flex'], $cnt['trip'], $hol, $bal,
+			$remote, $vac['entitlement'], $vac['taken'], $vac['remaining'], $so['state']];
+	}
+
+	/** @param list<string> $uids */
+	private function projectRows(array $uids, string $from, string $to): array {
+		$people = [];
+		foreach ($uids as $u) {
+			$people[$u] = $this->access->displayName($u);
+		}
+		$entries = array_map(fn ($e) => $e->toRow(), $this->entries->findRangeForUsers($uids, $from, $to));
+		$r = Projects::report(Projects::minutesByPerson($entries, $this->time->getTime()), $this->projects->names(), $people);
+		return array_map(fn ($x) => [substr($from, 0, 7), $x['project'], $x['projectName'], $x['uid'], $x['name'], $x['netMin']], $r['rows']);
 	}
 
 	private function build(array $uids, string $from, string $to, string $format): string {
+		if ($format === 'projects') {
+			return Csv::build(self::PROJECT_HEAD, $this->projectRows($uids, $from, $to), true);
+		}
 		if ($format === 'payroll') {
 			return Csv::build(self::PAYROLL_HEAD, array_map(fn ($u) => $this->payrollRow($u, $from, $to), $uids), true);
 		}
@@ -102,14 +138,14 @@ class ExportService {
 	/** @return array{filename:string,content:string} */
 	public function csvOwn(string $uid, mixed $ym, string $format): array {
 		[$from, $to] = $this->month($ym);
-		$f = $format === 'payroll' ? 'payroll' : 'detail';
+		$f = in_array($format, self::FORMATS, true) ? $format : 'detail';
 		return ['filename' => 'timeguardian-' . $f . '-' . substr($from, 0, 7) . '.csv', 'content' => $this->build([$uid], $from, $to, $f)];
 	}
 
 	/** @return array{filename:string,content:string} */
 	public function csvTeam(string $chef, mixed $ym, string $format): array {
 		[$from, $to] = $this->month($ym);
-		$f = $format === 'payroll' ? 'payroll' : 'detail';
+		$f = in_array($format, self::FORMATS, true) ? $format : 'detail';
 		$uids = array_values(array_filter($this->access->memberUids(), fn ($u) => $this->access->policy()->canView($chef, $u)));
 		return ['filename' => 'timeguardian-team-' . $f . '-' . substr($from, 0, 7) . '.csv', 'content' => $this->build($uids, $from, $to, $f)];
 	}
@@ -127,6 +163,8 @@ class ExportService {
 			'absences' => array_map(fn ($a) => ['kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay(), 'status' => $a->getStatus(), 'decidedBy' => $a->getDecidedBy(), 'note' => $a->getNote()], $this->absences->findAllOfUser($uid)),
 			'corrections' => array_map(fn ($c) => ['entryId' => $c->getEntryId(), 'reason' => $c->getReason(), 'status' => $c->getStatus(), 'decidedBy' => $c->getDecidedBy()], $this->corrections->findOfUser($uid)),
 			'violations' => array_map(fn ($v) => $v->toRow(), $this->violations->findRange($uid, '0000-01-01', '9999-12-31')),
+			'monthSignoffs' => $this->signoffs->allOfUser($uid),
+			'vacation' => $this->vacation->summary($uid),
 			'audit' => array_map(fn ($a) => ['at' => Dates::iso((int)$a->getAtTs()), 'actor' => $a->getActor(), 'kind' => $a->getKind(), 'before' => json_decode((string)$a->getBeforeJson(), true), 'after' => json_decode((string)$a->getAfterJson(), true)], $this->audit->findAllOfUser($uid)),
 		];
 	}

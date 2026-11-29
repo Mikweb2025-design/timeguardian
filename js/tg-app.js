@@ -28,7 +28,12 @@
         weekTarget: num(raw.targetMin) || null,
         limitMin: num(raw.limitMin) || 2880,
         mode: raw.mode || null,
-        name: raw.name || null
+        name: raw.name || null,
+        project: obj.project || raw.project || null,
+        location: obj.location || raw.location || null,
+        projects: Array.isArray(raw.projects) ? raw.projects : null,
+        requireProject: raw.requireProject === undefined ? null : !!raw.requireProject,
+        remote: raw.remote && typeof raw.remote === 'object' ? { allowed: !!raw.remote.allowed, locations: Array.isArray(raw.remote.locations) ? raw.remote.locations : ['home', 'customer', 'trip'] } : null
       };
     },
     conf: function (c) {
@@ -47,9 +52,15 @@
         uid: String(raw.uid || ''), name: String(raw.name || raw.uid || ''), isChef: !!raw.isChef, isKiosk: !!raw.isKiosk, isAdmin: !!raw.isAdmin,
         lang: raw.lang || conf.lang || '', timezone: raw.timezone || '', today: raw.today || '',
         conf: conf, status: status, todaySummary: ts, week: wk, account: acc,
-        deviceCount: num(raw.deviceCount), projects: Array.isArray(raw.projects) ? raw.projects : [],
+        deviceCount: num(raw.deviceCount), projects: model.projects(raw.projects), requireProject: !!raw.requireProject,
+        remote: raw.remote && typeof raw.remote === 'object' ? { allowed: !!raw.remote.allowed, locations: Array.isArray(raw.remote.locations) ? raw.remote.locations : ['home', 'customer', 'trip'] } : { allowed: false, locations: [] },
+        vacation: raw.vacation || null,
         features: raw.features || {}, pending: raw.pendingDecisions || { absences: 0, corrections: 0 }
       };
+    },
+    // Projekte: [{code,name,active}] (0.1.x lieferte Strings)
+    projects: function (list) {
+      return (Array.isArray(list) ? list : []).map(function (p) { return typeof p === 'string' ? { code: p, name: p, active: true } : { id: p.id, code: String(p.code || ''), name: String(p.name || p.code || ''), active: p.active !== false }; }).filter(function (p) { return p.code; });
     },
     list: function (raw, key) { return Array.isArray(raw) ? raw : (raw && Array.isArray(raw[key]) ? raw[key] : []); }
   };

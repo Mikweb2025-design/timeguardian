@@ -31,6 +31,8 @@ final class Report {
 			'project' => $e['project'] ?? null,
 			'note' => $e['note'] ?? null,
 			'source' => (string)($e['source'] ?? 'scan'),
+			'location' => $e['location'] ?? null,
+			'remote' => ($e['location'] ?? null) !== null,
 			'createdAt' => Dates::iso((int)($e['createdAt'] ?? $e['startTs'])),
 			'updatedAt' => Dates::iso((int)($e['updatedAt'] ?? $e['startTs'])),
 			'editable' => $own && (string)$e['day'] >= Dates::add($today, -Validator::EDIT_DAYS),

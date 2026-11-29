@@ -115,7 +115,7 @@ class Admin implements ISettings {
 
 		$h .= Form::section($t('sec_keep'), '',
 			Form::row($t('retention'), Form::text('retentionDays', (string)$c['retentionDays'], 'number', 'min="30" max="3650"'), 'tg-retentionDays', $t('h_retention'))
-			. Form::row($t('projects'), '<textarea id="tg-projects" name="projects" rows="4" cols="40">' . Form::esc(implode("\n", $c['projects'])) . '</textarea>', 'tg-projects', $t('h_projects')));
+			. '<p class="tg-adm-hint">' . Form::esc($t('h_projects')) . '</p>');
 
 		$h .= Form::section($t('sec_appr'), '',
 			Form::check('selfApproval', $c['selfApproval'], $t('self_approval'), $t('h_self'))

@@ -53,7 +53,6 @@ class SettingsFormController extends Controller {
 			'defaultWeeklyMin' => (int)round((float)str_replace(',', '.', (string)($p['defaultWeeklyHours'] ?? '40')) * 60),
 			'defaultDaysMask' => $mask,
 			'retentionDays' => (string)($p['retentionDays'] ?? ''),
-			'projects' => (string)($p['projects'] ?? ''),
 			'selfApproval' => $on('selfApproval'),
 			'liveWarnings' => $on('liveWarnings'),
 			'integrations' => [

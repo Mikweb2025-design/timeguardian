@@ -42,6 +42,33 @@ class StampMapper extends QBMapper {
 		return $n;
 	}
 
+	/** remote punches (without kiosk code) of a user since $ts (rate limit) */
+	public function countRemoteSince(string $uid, int $ts): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*'))->from($this->getTableName())
+			->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->eq('source', $qb->createNamedParameter('remote')))
+			->andWhere($qb->expr()->gte('at_ts', $qb->createNamedParameter($ts, IQueryBuilder::PARAM_INT)));
+		$res = $qb->executeQuery();
+		$n = (int)$res->fetchOne();
+		$res->closeCursor();
+		return $n;
+	}
+
+	/** the most recent stamp of the user with one of $actions (start of the current working block) */
+	public function lastOfActions(string $uid, array $actions): ?Stamp {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->in('action', $qb->createNamedParameter($actions, IQueryBuilder::PARAM_STR_ARRAY)))
+			->orderBy('at_ts', 'DESC')->addOrderBy('id', 'DESC')->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException) {
+			return null;
+		}
+	}
+
 	/** all punches ever recorded (setup checklist: "first punch exists") */
 	public function countAll(): int {
 		$qb = $this->db->getQueryBuilder();

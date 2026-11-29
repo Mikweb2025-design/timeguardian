@@ -55,8 +55,9 @@ class TeamController extends BaseController {
 			if (!$this->access->policy()->canSetTarget($actor, $uid)) {
 				throw new TgException('not_found');
 			}
-			$c = $this->userConf->setTarget($uid, $this->body());
-			return ['conf' => ['weeklyMin' => $c['weeklyMin'], 'daysMask' => $c['daysMask'], 'mode' => $c['mode'], 'lang' => $c['lang']]];
+			$c = $this->userConf->setTarget($uid, $this->body(), $actor);
+			return ['conf' => ['weeklyMin' => $c['weeklyMin'], 'daysMask' => $c['daysMask'], 'mode' => $c['mode'], 'lang' => $c['lang'],
+				'remoteOk' => $c['remoteOk'], 'vacDays' => $c['vacDays'], 'entryDay' => $c['entryDay'], 'exitDay' => $c['exitDay'], 'state' => $c['state']]];
 		});
 	}
 
@@ -67,6 +68,11 @@ class TeamController extends BaseController {
 			$f = $this->exports->csvTeam($this->access->requireChef(), $ym, $format);
 			return new DataDownloadResponse($f['content'], $f['filename'], 'text/csv; charset=utf-8');
 		});
+	}
+
+	#[NoAdminRequired]
+	public function projects(?string $ym = null): Response {
+		return $this->run(fn () => $this->reports->teamProjects($this->access->requireChef(), $ym));
 	}
 
 	#[NoAdminRequired]

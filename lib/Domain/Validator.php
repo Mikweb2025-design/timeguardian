@@ -11,7 +11,7 @@ namespace OCA\TimeGuardian\Domain;
 final class Validator {
 	public const KINDS = ['vacation', 'sick', 'flex', 'trip'];
 	public const MODES = ['simple', 'pause'];
-	public const SOURCES = ['scan', 'manual', 'correction', 'seed'];
+	public const SOURCES = ['scan', 'manual', 'correction', 'seed', 'remote'];
 	/** manual bookings may go this many days back */
 	public const MANUAL_BACK_DAYS = 31;
 	/** own entries may be edited/deleted this many days back, older ones need a correction */

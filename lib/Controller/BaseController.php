@@ -40,6 +40,11 @@ abstract class BaseController extends Controller {
 		'token_used' => Http::STATUS_GONE,
 		'csrf' => Http::STATUS_PRECONDITION_FAILED,
 		'disabled' => Http::STATUS_CONFLICT,
+		'remote_disabled' => Http::STATUS_FORBIDDEN,
+		'project_required' => Http::STATUS_BAD_REQUEST,
+		'month_locked' => Http::STATUS_CONFLICT,
+		'month_not_ended' => Http::STATUS_CONFLICT,
+		'month_open_entry' => Http::STATUS_CONFLICT,
 	];
 
 	public function __construct(

@@ -144,7 +144,21 @@
     saveSettings: function (b) { return request('PUT', '/api/settings', { body: b, device: 'never' }); },
     exportCsvUrl: function (ym, format) { return dl('/api/export.csv', { ym: ym, format: format }); },
     exportJsonUrl: function () { return dl('/api/export.json'); },
-    teamExportUrl: function (ym, format) { return dl('/api/team/export.csv', { ym: ym, format: format }); }
+    teamExportUrl: function (ym, format) { return dl('/api/team/export.csv', { ym: ym, format: format }); },
+    projects: function (all) { return request('GET', '/api/projects', { query: { all: all ? '1' : undefined }, device: 'never' }); },
+    addProject: function (b) { return request('POST', '/api/projects', { body: b, device: 'never' }); },
+    updateProject: function (id, b) { return request('PUT', '/api/projects/' + encodeURIComponent(id), { body: b, device: 'never' }); },
+    vacation: function (year, uid) { return request('GET', '/api/vacation', { query: { year: year, uid: uid }, device: 'never' }); },
+    setCarry: function (uid, year, carry) { return request('PUT', '/api/team/person/' + encodeURIComponent(uid) + '/vacation', { body: { year: year, carry: carry }, device: 'never' }); },
+    timesheet: function (ym, uid) { return request('GET', '/api/timesheet', { query: { ym: ym, uid: uid }, device: 'never' }); },
+    confirmMonth: function (ym) { return request('POST', '/api/timesheet/confirm', { body: { ym: ym }, device: 'never' }); },
+    approveMonth: function (uid, ym) { return request('POST', '/api/timesheet/approve', { body: { uid: uid, ym: ym }, device: 'never' }); },
+    reopenMonth: function (uid, ym, reason) { return request('POST', '/api/timesheet/reopen', { body: { uid: uid, ym: ym, reason: reason || undefined }, device: 'never' }); },
+    teamTimesheets: function (ym) { return request('GET', '/api/team/timesheets', { query: { ym: ym }, device: 'never' }); },
+    teamProjects: function (ym) { return request('GET', '/api/team/projects', { query: { ym: ym }, device: 'never' }); },
+    timesheetPdfUrl: function (ym, uid) { return dl('/api/timesheet.pdf', { ym: ym, uid: uid }); },
+    timesheetPageUrl: function (ym, uid) { return dl('/timesheet', { ym: ym, uid: uid }); },
+    teamZipUrl: function (ym) { return dl('/api/team/timesheets.zip', { ym: ym }); }
   };
   TG.api = api;
 })(typeof self !== 'undefined' ? self : this);

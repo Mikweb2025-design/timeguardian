@@ -28,13 +28,15 @@ class AbsenceService {
 		private AuditService $audit,
 		private EffectsService $effects,
 		private ViolationService $violations,
+		private SignoffService $signoffs,
+		private VacationService $vacation,
 		private ITimeFactory $time,
 	) {
 	}
 
 	private function workingDays(Absence $a): int {
 		$mask = $this->userConf->get($a->getUid())['daysMask'];
-		$hol = Holidays::inRange($a->getFromDay(), $a->getToDay(), $this->config->state());
+		$hol = Holidays::inRange($a->getFromDay(), $a->getToDay(), $this->userConf->stateOf($a->getUid()));
 		$n = 0;
 		for ($d = $a->getFromDay(); $d <= $a->getToDay(); $d = Dates::add($d, 1)) {
 			if ((($mask >> Dates::dow($d)) & 1) && !isset($hol[$d])) {
@@ -92,11 +94,14 @@ class AbsenceService {
 			throw new TgException('validation', $v['errors']);
 		}
 		$x = $v['absence'];
+		$this->signoffs->assertUnlocked($uid, $x['fromDay'], $x['toDay']);
 		foreach ($this->absences->findOverlapping([$uid], $x['fromDay'], $x['toDay']) as $o) {
 			if ($o->getStatus() !== 'rejected') {
 				throw new TgException('overlap');
 			}
 		}
+		// a vacation request beyond the balance is allowed (the manager decides) but flagged
+		$warning = $x['kind'] === 'vacation' ? $this->vacation->check($uid, $x['fromDay'], $x['toDay']) : null;
 		$a = new Absence();
 		$a->setUid($uid);
 		$a->setKind($x['kind']);
@@ -109,7 +114,7 @@ class AbsenceService {
 		$a = $this->absences->insert($a);
 		$this->audit->log($uid, $uid, 'absence.create', 'absence', (int)$a->getId(), null, $this->view($a));
 		$this->effects->absenceRequested($a);
-		return $this->view($a);
+		return $this->view($a) + ['vacationWarning' => $warning];
 	}
 
 	private function load(int $id): Absence {
@@ -124,6 +129,9 @@ class AbsenceService {
 		$a = $this->load($id);
 		if ($a->getUid() !== $uid) {
 			throw new TgException('not_found');
+		}
+		if ($a->getStatus() === 'approved') {
+			$this->signoffs->assertUnlocked($uid, $a->getFromDay(), $a->getToDay());
 		}
 		$before = $this->view($a);
 		$wasApproved = $a->getStatus() === 'approved';
@@ -145,6 +153,9 @@ class AbsenceService {
 		}
 		$this->access->assertCanDecide($actor, $a->getUid());
 		$status = $decision === 'approve' ? 'approved' : 'rejected';
+		if ($status === 'approved') {
+			$this->signoffs->assertUnlocked($a->getUid(), $a->getFromDay(), $a->getToDay());
+		}
 		if (!$this->absences->decide($id, $status, $actor, $this->time->getTime())) {
 			throw new TgException('already_decided');
 		}
