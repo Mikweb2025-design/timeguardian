@@ -192,6 +192,8 @@ Default today. ISO week Monday to Sunday containing `date`.
 ```
 
 ### `GET /api/month?ym=YYYY-MM`
+Since 0.3 also `"surcharges": {"night25": 90, "night40": 0, "sunday": 0, "holiday125": 0, "holiday150": 0}` (minutes, § 3b EStG).
+
 Same structure with `ym`, `from`, `to`, `days` (one per calendar day), totals `sollMin netMin creditMin deltaMin`, `violations`,
 and `byProject`: `[{"project":"Support","netMin":900}]`.
 
@@ -204,6 +206,23 @@ and `byProject`: `[{"project":"Support","netMin":900}]`.
 `balanceMin` is the running balance at the end of that month. Target: weekly minutes divided over the working days mask;
 public holidays of the configured federal state have target 0; vacation, sick leave and business trips credit the target
 for the day, flex time does not.
+
+### `GET /api/assistant` (since 0.3)
+Smart Fix: suggestions for the caller's own bookings, computed from the last 8 weeks.
+```json
+{
+  "suggestions": [
+    { "id": "forgot_out:2026-11-25:41", "kind": "forgot_out", "day": "2026-11-25", "entryId": 41, "level": "bad",
+      "mode": "correction", "fix": { "end": "16:30", "pauseMin": 30 }, "facts": { "startHM": "07:45", "runningMin": 1455, "netMin": 495, "usual": true } }
+  ],
+  "typical": { "startHM": "08:00", "endHM": "16:30" }, "asOf": "...Z"
+}
+```
+`kind`: `forgot_out` (open entry on an earlier day or running for 12 h; end = usual end of that weekday, max. 10 h net, break
+per § 4), `missing_break` (`fix.pauseMin` = new break of the longest entry), `double_scan` (entry shorter than 3 minutes),
+`missing_day` (working day without bookings, absence or holiday; `fix` = usual start, end, break). `mode` says how the
+client applies it: `edit` (`PUT /api/entries/{id}`), `correction` (`POST /api/corrections`), `delete`
+(`DELETE /api/entries/{id}`), `add` (`POST /api/entries`). Nothing is changed by this endpoint.
 
 ### `GET /api/violations?from=&to=`
 -> `{"violations":[Violation,...]}` newest first (max 366 days).
@@ -337,8 +356,28 @@ all optional but at least one; `reason` 3-500 characters) -> `201 {"correction":
 ### `PUT /api/team/person/{uid}/target` (manager)
 `{"weeklyMin":1200,"daysMask":7}` -> `{"conf": {...}}`. `daysMask`: bit 0 = Monday ... bit 6 = Sunday (Mon-Fri = 31).
 
-### `GET /api/team/export.csv?ym=YYYY-MM&format=detail|payroll|projects`
+### `GET /api/team/export.csv?ym=YYYY-MM&format=detail|payroll|projects|datev`
 CSV download (UTF-8 with BOM, RFC 4180, formula injection protected). Managers only.
+
+`format=datev` (since 0.3): wage type rows for the payroll import, semicolon separated, decimal comma:
+`Personalnummer;Name;Lohnart;Bezeichnung;Stunden;Tage;Abrechnungsmonat`. One row per person and wage type with a value:
+worked hours, overtime (positive month delta), night 25 % (20-6), night 40 % (0-4, work began before midnight), Sunday,
+holiday 125 %, holiday 150 % (24.12. from 14:00, 25./26.12., 1.5.), vacation days, sick days. Wage type numbers come
+from `wageTypes` in `/api/config`, the personnel number from `payrollNo` of the person (else the user id).
+
+### `GET /api/presence` (manager; kiosk account when `kioskBoard` is on)
+Live presence board.
+```json
+{
+  "counts": { "in": 4, "pause": 1, "remote": 2, "absent": 1, "done": 3, "out": 2 },
+  "total": 13, "onSite": 5, "rollCall": 5, "detailed": true, "asOf": "2026-11-26T09:12:00Z",
+  "people": [ { "key": "3f9a1c0b7d2e", "name": "Anna Weber", "initials": "AW", "status": "in", "since": "...Z", "onSite": true,
+      "uid": "anna", "location": null, "absence": null } ]
+}
+```
+`status`: `in` (working on site), `pause`, `remote` (clocked in without the kiosk), `absent` (approved absence today),
+`done` (clocked out today), `out`. `onSite` people form the emergency roll call. A kiosk account gets neither `uid`,
+`location` nor the absence reason (`absent` only), and `rollCall` is `null`; a kiosk account without the switch gets 403.
 
 ### `GET /api/audit?uid=&from=&to=`
 `{"audit":[{"id":9,"at":"...Z","actor":"boss","uid":"anna","kind":"entry.update","entity":"entry","entityId":41,"before":{...},"after":{...}}]}`

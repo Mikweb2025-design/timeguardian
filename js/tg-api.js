@@ -119,6 +119,8 @@
     week: function (date) { return request('GET', '/api/week', { query: { date: date } }); },
     month: function (ym) { return request('GET', '/api/month', { query: { ym: ym } }); },
     account: function () { return request('GET', '/api/account'); },
+    assistant: function () { return request('GET', '/api/assistant', { device: 'never' }); },
+    presence: function () { return request('GET', '/api/presence', { device: 'never' }); },
     violations: function (from, to) { return request('GET', '/api/violations', { query: { from: from, to: to } }); },
     pairCreate: function () { return request('POST', '/api/pair', { device: 'never' }); },
     pairRedeem: function (token, label) { return request('POST', '/api/pair/redeem', { body: { token: token, label: label }, device: 'never' }); },

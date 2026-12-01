@@ -92,6 +92,10 @@
     external: 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z',
     shield: 'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5zm-1 15-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10z',
     user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+    spark: 'M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.95 2.55L22.5 17.5l-2.55.95L19 21l-.95-2.55L15.5 17.5l2.55-.95zM5 15l.7 1.8L7.5 17.5l-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z',
+    siren: 'M12 2 10.6 3.4l1.4 1.4 1.4-1.4zM5.6 4.6 4.2 6l1.4 1.4L7 6zm12.8 0L17 6l1.4 1.4L19.8 6zM12 7a5 5 0 0 0-5 5v5h10v-5a5 5 0 0 0-5-5zM5 19v3h14v-3z',
+    moon: 'M12.3 2a9.9 9.9 0 1 0 9.7 12.1A8 8 0 0 1 12.3 2z',
+    euro: 'M15 18.5A6.5 6.5 0 0 1 9.2 15H15v-2H8.6a6.7 6.7 0 0 1 0-2H15V9H9.2A6.5 6.5 0 0 1 15 5.5a6.4 6.4 0 0 1 4.2 1.6L21 5.3A9 9 0 0 0 6.6 9H3v2h3.1a8.3 8.3 0 0 0 0 2H3v2h3.6A9 9 0 0 0 21 18.7l-1.8-1.8a6.4 6.4 0 0 1-4.2 1.6z',
     link: 'M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z'
   };
   function icon(name, size, cls) {
@@ -262,5 +266,37 @@
     } }]);
   }
 
-  TG.ui = { projectLabel: projectLabel, projectSelect: projectSelect, projectDialog: projectDialog, remoteDialog: remoteDialog, stateAlert: stateAlert, h: h, s: s, clear: clear, mount: mount, icon: icon, toast: toast, modal: modal, confirm: confirmDialog, vibrate: vibrate, beep: beep, debounce: debounce, field: field, select: selectEl, tabs: tabs, SVGNS: SVGNS };
+  /* ---------- 0.3: Illustrationen für leere Zustände, Zähl-Animation ---------- */
+  // Kleine Szenen aus Grundformen (Farben über CSS-Klassen, damit Hell/Dunkel stimmen)
+  var ILLUS = {
+    clock: function () { return [s('circle', { cx: 60, cy: 46, r: 30, 'class': 'tg-il-fill' }), s('circle', { cx: 60, cy: 46, r: 30, 'class': 'tg-il-line' }), s('path', { d: 'M60 30v16l11 7', 'class': 'tg-il-line tg-il-accent' }), s('circle', { cx: 96, cy: 22, r: 5, 'class': 'tg-il-dot' }), s('circle', { cx: 24, cy: 70, r: 3.5, 'class': 'tg-il-dot2' })]; },
+    calendar: function () { return [s('rect', { x: 28, y: 20, width: 64, height: 56, rx: 10, 'class': 'tg-il-fill' }), s('rect', { x: 28, y: 20, width: 64, height: 56, rx: 10, 'class': 'tg-il-line' }), s('path', { d: 'M28 36h64M44 14v12M76 14v12', 'class': 'tg-il-line' }), s('path', { d: 'M48 56l8 8 16-18', 'class': 'tg-il-line tg-il-accent' }), s('circle', { cx: 100, cy: 70, r: 4, 'class': 'tg-il-dot' })]; },
+    users: function () { return [s('circle', { cx: 46, cy: 38, r: 12, 'class': 'tg-il-fill' }), s('circle', { cx: 76, cy: 38, r: 12, 'class': 'tg-il-fill tg-il-fill2' }), s('path', { d: 'M24 76c2-14 12-20 22-20s20 6 22 20', 'class': 'tg-il-line' }), s('path', { d: 'M56 76c2-14 12-20 22-20s18 6 20 20', 'class': 'tg-il-line tg-il-accent' }), s('circle', { cx: 100, cy: 20, r: 4, 'class': 'tg-il-dot' })]; },
+    check: function () { return [s('circle', { cx: 60, cy: 46, r: 30, 'class': 'tg-il-fill tg-il-ok' }), s('path', { d: 'M46 47l10 10 19-22', 'class': 'tg-il-line tg-il-okline' }), s('circle', { cx: 22, cy: 24, r: 4, 'class': 'tg-il-dot' }), s('circle', { cx: 100, cy: 66, r: 3, 'class': 'tg-il-dot2' }), s('path', { d: 'M98 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2z', 'class': 'tg-il-spark' })]; },
+    chart: function () { return [s('rect', { x: 26, y: 50, width: 14, height: 26, rx: 4, 'class': 'tg-il-fill' }), s('rect', { x: 48, y: 34, width: 14, height: 42, rx: 4, 'class': 'tg-il-fill tg-il-fill2' }), s('rect', { x: 70, y: 22, width: 14, height: 54, rx: 4, 'class': 'tg-il-fill' }), s('path', { d: 'M20 78h80', 'class': 'tg-il-line' }), s('path', { d: 'M30 44l22-14 22 6 22-18', 'class': 'tg-il-line tg-il-accent' })]; }
+  };
+  ILLUS.info = ILLUS.check; ILLUS.sun = ILLUS.calendar; ILLUS.edit = ILLUS.check; ILLUS.phone = ILLUS.clock;
+  function illus(name) {
+    var f = ILLUS[name] || ILLUS.clock;
+    return s('svg', { viewBox: '0 0 120 90', width: 120, height: 90, 'class': 'tg-illus', 'aria-hidden': 'true', focusable: 'false' }, f());
+  }
+  // Zahl hochzählen (z. B. Saldo in Minuten); fmt formatiert den Zwischenwert. Respektiert "reduzierte Bewegung".
+  function countUp(el, to, fmt, ms) {
+    ms = ms || 900;
+    var reduce = false;
+    try { reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
+    if (reduce || !root.requestAnimationFrame || !TG.core) { el.textContent = fmt(to); return el; }
+    var t0 = null;
+    function step(ts) {
+      if (t0 === null) { t0 = ts; }
+      var e = ts - t0;
+      el.textContent = fmt(TG.core.tween(0, to, e, ms));
+      if (e < ms) { root.requestAnimationFrame(step); }
+    }
+    el.textContent = fmt(0);
+    root.requestAnimationFrame(step);
+    return el;
+  }
+
+  TG.ui = { illus: illus, countUp: countUp, projectLabel: projectLabel, projectSelect: projectSelect, projectDialog: projectDialog, remoteDialog: remoteDialog, stateAlert: stateAlert, h: h, s: s, clear: clear, mount: mount, icon: icon, toast: toast, modal: modal, confirm: confirmDialog, vibrate: vibrate, beep: beep, debounce: debounce, field: field, select: selectEl, tabs: tabs, SVGNS: SVGNS };
 })(typeof self !== 'undefined' ? self : this);

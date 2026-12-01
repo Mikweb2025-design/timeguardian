@@ -9,7 +9,7 @@ namespace OCA\TimeGuardian\Domain;
 
 /** RFC 4180 CSV with spreadsheet formula injection protection for text cells. */
 final class Csv {
-	public static function cell(mixed $v): string {
+	public static function cell(mixed $v, string $sep = ','): string {
 		if (is_int($v) || is_float($v)) {
 			return (string)$v;
 		}
@@ -18,14 +18,15 @@ final class Csv {
 		if (preg_match('/^[=+\-@]/', $s)) {
 			$s = "'" . $s;
 		}
-		return preg_match('/[",]/', $s) ? '"' . str_replace('"', '""', $s) . '"' : $s;
+		return (str_contains($s, '"') || str_contains($s, $sep)) ? '"' . str_replace('"', '""', $s) . '"' : $s;
 	}
 
 	/** @param list<string> $head @param list<list<mixed>> $rows */
-	public static function build(array $head, array $rows, bool $bom = false): string {
-		$lines = [implode(',', array_map([self::class, 'cell'], $head))];
+	public static function build(array $head, array $rows, bool $bom = false, string $sep = ','): string {
+		$c = static fn ($v) => self::cell($v, $sep);
+		$lines = [implode($sep, array_map($c, $head))];
 		foreach ($rows as $r) {
-			$lines[] = implode(',', array_map([self::class, 'cell'], $r));
+			$lines[] = implode($sep, array_map($c, $r));
 		}
 		return ($bom ? "\xEF\xBB\xBF" : '') . implode("\r\n", $lines) . "\r\n";
 	}

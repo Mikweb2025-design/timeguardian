@@ -10,6 +10,7 @@ namespace OCA\TimeGuardian\Controller;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Service\AccessService;
 use OCA\TimeGuardian\Service\AuditService;
+use OCA\TimeGuardian\Service\ConfigService;
 use OCA\TimeGuardian\Service\ExportService;
 use OCA\TimeGuardian\Service\ReportService;
 use OCA\TimeGuardian\Service\UserConfService;
@@ -29,6 +30,7 @@ class TeamController extends BaseController {
 		private ReportService $reports,
 		private ExportService $exports,
 		private AuditService $auditService,
+		private ConfigService $config,
 	) {
 		parent::__construct($request, $access, $userConf, $logger);
 	}
@@ -44,7 +46,11 @@ class TeamController extends BaseController {
 			$actor = $this->access->requireMember();
 			$this->access->assertCanView($actor, $uid);
 			[$f, $t] = $this->reports->range($from, $to);
-			return $this->reports->person($actor, $uid, $f, $t);
+			$r = $this->reports->person($actor, $uid, $f, $t);
+			if ($this->access->isChef($actor)) {
+				$r['conf']['payrollNo'] = $this->config->payrollNo($uid);
+			}
+			return $r;
 		});
 	}
 
@@ -55,9 +61,21 @@ class TeamController extends BaseController {
 			if (!$this->access->policy()->canSetTarget($actor, $uid)) {
 				throw new TgException('not_found');
 			}
-			$c = $this->userConf->setTarget($uid, $this->body(), $actor);
+			$in = $this->body();
+			$payrollNo = null;
+			if (array_key_exists('payrollNo', $in)) {
+				$payrollNo = ConfigService::validPayrollNo($in['payrollNo']);
+				if ($payrollNo === null) {
+					throw new TgException('validation', ['payrollNo']);
+				}
+				unset($in['payrollNo']);
+			}
+			$c = $this->userConf->setTarget($uid, $in, $actor);
+			if ($payrollNo !== null) {
+				$this->config->setPayrollNo($uid, $payrollNo);
+			}
 			return ['conf' => ['weeklyMin' => $c['weeklyMin'], 'daysMask' => $c['daysMask'], 'mode' => $c['mode'], 'lang' => $c['lang'],
-				'remoteOk' => $c['remoteOk'], 'vacDays' => $c['vacDays'], 'entryDay' => $c['entryDay'], 'exitDay' => $c['exitDay'], 'state' => $c['state']]];
+				'remoteOk' => $c['remoteOk'], 'vacDays' => $c['vacDays'], 'entryDay' => $c['entryDay'], 'exitDay' => $c['exitDay'], 'state' => $c['state'], 'payrollNo' => $this->config->payrollNo($uid)]];
 		});
 	}
 

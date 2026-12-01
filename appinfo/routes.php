@@ -31,6 +31,7 @@ return [
 		['name' => 'report#month', 'url' => '/api/month', 'verb' => 'GET'],
 		['name' => 'report#account', 'url' => '/api/account', 'verb' => 'GET'],
 		['name' => 'report#violations', 'url' => '/api/violations', 'verb' => 'GET'],
+		['name' => 'assistant#index', 'url' => '/api/assistant', 'verb' => 'GET'],
 
 		// ---- punching (session OR X-TG-Device header) ---------------------------------------------------------
 		['name' => 'punch#punch', 'url' => '/api/punch', 'verb' => 'POST'],
@@ -53,6 +54,7 @@ return [
 
 		// ---- manager ------------------------------------------------------------------------------------------
 		['name' => 'team#overview', 'url' => '/api/team/overview', 'verb' => 'GET'],
+		['name' => 'presence#index', 'url' => '/api/presence', 'verb' => 'GET'],
 		['name' => 'team#person', 'url' => '/api/team/person/{uid}', 'verb' => 'GET', 'requirements' => ['uid' => '[^/]+']],
 		['name' => 'team#setTarget', 'url' => '/api/team/person/{uid}/target', 'verb' => 'PUT', 'requirements' => ['uid' => '[^/]+']],
 		['name' => 'team#export', 'url' => '/api/team/export.csv', 'verb' => 'GET'],

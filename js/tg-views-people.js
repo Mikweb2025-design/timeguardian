@@ -170,6 +170,7 @@
       var entryIn = h('input', { type: 'date', 'class': 'tg-input', name: 'entryDay', value: cf.entryDay || '' });
       var exitIn = h('input', { type: 'date', 'class': 'tg-input', name: 'exitDay', value: cf.exitDay || '' });
       var stateSel = ui.select([['', t('person_state_company')]].concat(STATES.map(function (k) { return [k, k]; })), cf.state || '', { 'class': 'tg-input', name: 'state' });
+      var payIn = h('input', { type: 'text', maxlength: '20', 'class': 'tg-input tg-input--mono', name: 'payrollNo', autocomplete: 'off', value: cf.payrollNo || '', placeholder: p.uid });
       var saveErr = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
       var vacBox = h('div');
       function showVac(v) { ui.mount(vacBox, v ? [vacationCard(v, null, t('vac_title_y', { year: v.year })), carryForm(v)] : []); }
@@ -186,13 +187,14 @@
         h('div', { 'class': 'tg-row2' }, ui.field(t('target_week'), wh), h('div', { 'class': 'tg-field' }, h('label', null, t('target_days')), h('div', { 'class': 'tg-chks' }, boxes))),
         h('label', { 'class': 'tg-switch' }, remoteCb, h('span', null, t('person_remote'))), h('div', { 'class': 'tg-hint' }, t('person_remote_h')),
         h('div', { 'class': 'tg-row2' }, ui.field(t('person_vac'), vacIn, t('person_vac_h')), ui.field(t('person_state'), stateSel)),
-        h('div', { 'class': 'tg-row2' }, ui.field(t('person_entry'), entryIn), ui.field(t('person_exit'), exitIn)), saveErr,
+        h('div', { 'class': 'tg-row2' }, ui.field(t('person_entry'), entryIn), ui.field(t('person_exit'), exitIn)),
+        ui.field(t('person_payroll'), payIn, t('person_payroll_h')), saveErr,
         M.btn(t('save'), 'check', function () {
           if (!wh.value) { saveErr.textContent = t('target_need'); saveErr.removeAttribute('hidden'); return; }
           saveErr.setAttribute('hidden', '');
           var mk = 0; boxes.forEach(function (b, i) { if (b.querySelector('input').checked) { mk |= (1 << i); } });
           api.setTarget(p.uid, { weeklyMin: Math.round(parseFloat(wh.value) * 60) || 0, daysMask: mk, remoteOk: remoteCb.checked, vacDays: vacIn.value === '' ? null : parseInt(vacIn.value, 10),
-            entryDay: entryIn.value || null, exitDay: exitIn.value || null, state: stateSel.value || null }).then(function () {
+            entryDay: entryIn.value || null, exitDay: exitIn.value || null, state: stateSel.value || null, payrollNo: payIn.value.trim() }).then(function () {
             ui.toast(t('saved'), 'ok');
             return api.vacation(null, p.uid).then(function (vv) { showVac(vv.vacation); });
           }, function (e) { saveErr.textContent = M.valMsg(e); saveErr.removeAttribute('hidden'); });
@@ -248,6 +250,79 @@
     return h('div', { 'class': 'tg-grid tg-grid--sub' }, M.card(t('ts_team_t'), [nav, body], h('a', { 'class': 'tg-btn tg-btn--sm tg-btn--primary', href: api.teamZipUrl(ym), download: '' }, ui.icon('download', 16), t('ts_zip')), 'tg-section--table tg-ts-team'), projBox);
   }
 
+  /* ================= LIVE-ANWESENHEIT + APPELL (0.3) ================= */
+  var PR_ICON = { in: 'home', pause: 'pause', remote: 'pin', absent: 'sun', done: 'check', out: 'circle' };
+  function boardBar(b) {
+    var segs = core.boardSegments(b.counts, b.total);
+    return h('div', { 'class': 'tg-board__bar', role: 'img', 'aria-label': segs.map(function (x) { return t('pr_st_' + x.key) + ' ' + x.n; }).join(', ') },
+      segs.map(function (x) { return h('i', { 'class': 'tg-board__seg tg-pr--' + x.key, style: 'width:' + x.pct + '%', title: t('pr_st_' + x.key) + ': ' + x.n }); }));
+  }
+  function boardLegend(b) {
+    return h('ul', { 'class': 'tg-board__legend' }, core.BOARD_ORDER.map(function (k) {
+      return h('li', { 'class': 'tg-pr--' + k + ((b.counts[k] || 0) ? '' : ' is-zero') }, h('i', { 'aria-hidden': 'true' }), h('b', null, String(b.counts[k] || 0)), h('span', null, t('pr_st_' + k)));
+    }));
+  }
+  function personChip(r, onClick) {
+    var sub = r.status === 'absent' ? (r.absence ? t('kind_' + r.absence) : t('pr_st_absent')) : r.since && r.status !== 'out' ? t('pr_since', { time: F.clock(r.since) }) : t('pr_st_' + r.status);
+    if (r.status === 'remote' && r.location) { sub += ' · ' + t('loc_' + r.location); }
+    var tag = onClick ? 'button' : 'div';
+    return h(tag, { type: onClick ? 'button' : null, 'class': 'tg-chipp tg-pr--' + r.status, onclick: onClick || null },
+      h('span', { 'class': 'tg-chipp__av' }, r.initials, h('i', { 'class': 'tg-chipp__dot', 'aria-hidden': 'true' })),
+      h('span', { 'class': 'tg-chipp__n' }, r.name), h('span', { 'class': 'tg-chipp__s' }, sub));
+  }
+  function liveBoardCard(ctx, people, open, fallback) {
+    var body = h('div', { 'class': 'tg-board' }, h('div', { 'class': 'tg-skel' }, h('i'), h('i')));
+    var rcBtn = M.btn(t('pr_rollcall'), 'siren', function () { if (last) { rollCall(last); } }, 'tg-btn--sm tg-btn--danger-o');
+    rcBtn.disabled = true;
+    var last = null;
+    var byUid = {}; people.forEach(function (p) { byUid[p.uid] = p; });
+    function draw(b) {
+      last = b; rcBtn.disabled = false;
+      var groups = core.BOARD_ORDER.filter(function (k) { return b.counts[k]; });
+      ui.mount(body, [h('div', { 'class': 'tg-board__top' }, h('div', { 'class': 'tg-board__big' }, h('b', null, String(b.onSite)), h('span', null, t('pr_onsite_l', { n: b.total }))), boardLegend(b)), boardBar(b),
+        groups.length ? h('div', { 'class': 'tg-board__grid' }, b.people.map(function (r, i) {
+          var el = personChip(r, byUid[r.uid] ? function () { open(byUid[r.uid]); } : null); el.style.setProperty('--i', String(i)); return el;
+        })) : M.empty(t('pr_empty'), 'users')]);
+    }
+    function load() { api.presence().then(function (b) { if (ctx.isCurrent()) { draw(b); } }, function () { if (!last) { ui.mount(body, fallback); } }); }
+    load(); ctx.every(30000, load);
+    return M.card(t('pr_title'), body, rcBtn, 'tg-board-card');
+  }
+  /* Appell / Evakuierung: Vollbild-Liste der Personen vor Ort zum Abhaken, druckbar */
+  function rollCall(b) {
+    var checked = {}, doc = root.document;
+    var list = b.people.filter(function (p) { return p.onSite; });
+    var countEl = h('div', { 'class': 'tg-rc__count' }), missEl = h('div', { 'class': 'tg-rc__miss' });
+    var ring = TG.charts.ring({ size: 120, rings: [{ r: 50, width: 10, frac: 0, cls: 'tg-lv-ok' }] });
+    var ul = h('ul', { 'class': 'tg-rc__list' });
+    function upd() {
+      var x = core.rollCallSummary(list, checked);
+      countEl.textContent = t('pr_rc_count', { safe: x.safe, total: x.total });
+      missEl.textContent = x.total ? (x.done ? t('pr_rc_all') : t('pr_rc_missing', { n: x.missing })) : t('pr_rc_none');
+      missEl.className = 'tg-rc__miss' + (x.done ? ' is-done' : '');
+      TG.charts.updateRing(ring, [x.total ? x.safe / x.total : 0], [x.done ? 'ok' : 'warn']);
+    }
+    list.forEach(function (p) {
+      var li = h('li', null, h('button', { type: 'button', 'class': 'tg-rc__p', 'aria-pressed': 'false', onclick: function (e) {
+        checked[p.key] = !checked[p.key]; var btn = e.currentTarget; btn.setAttribute('aria-pressed', String(!!checked[p.key])); btn.classList.toggle('is-safe', !!checked[p.key]); ui.vibrate(15); upd();
+      } }, h('span', { 'class': 'tg-rc__box', 'aria-hidden': 'true' }, ui.icon('check', 22)), h('span', { 'class': 'tg-rc__n' }, p.name), h('span', { 'class': 'tg-rc__s' }, p.status === 'pause' ? t('pr_st_pause') : t('pr_since', { time: F.clock(p.since) }))));
+      ul.appendChild(li);
+    });
+    var close = function () { if (back.parentNode) { back.parentNode.removeChild(back); } doc.removeEventListener('keydown', onKey); doc.documentElement.classList.remove('tg-rc-open'); };
+    var onKey = function (e) { if (e.key === 'Escape') { close(); } };
+    var back = h('div', { 'class': 'tg-rc', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('pr_rc_t') },
+      h('div', { 'class': 'tg-rc__in' },
+        h('header', { 'class': 'tg-rc__head' }, h('span', { 'class': 'tg-rc__ic' }, ui.icon('siren', 26)), h('div', null, h('h2', null, t('pr_rc_t')), h('p', null, t('pr_rc_p') + ' ' + t('pr_rc_asof', { time: F.clock(b.asOf) })))),
+        h('div', { 'class': 'tg-rc__stat' }, h('div', { 'class': 'tg-rc__ring' }, ring), h('div', null, countEl, missEl)),
+        list.length ? ul : M.empty(t('pr_rc_none'), 'users'),
+        h('div', { 'class': 'tg-rc__act' },
+          M.btn(t('pr_rc_print'), 'print', function () { root.print(); }),
+          M.btn(t('pr_rc_reset'), 'refresh', function () { checked = {}; Array.prototype.forEach.call(ul.querySelectorAll('.tg-rc__p'), function (x) { x.classList.remove('is-safe'); x.setAttribute('aria-pressed', 'false'); }); upd(); }),
+          M.btn(t('close'), 'close', close, 'tg-btn--primary'))));
+    doc.body.appendChild(back); doc.documentElement.classList.add('tg-rc-open'); doc.addEventListener('keydown', onKey); upd();
+    var first = back.querySelector('button'); if (first) { first.focus(); }
+  }
+
   views.team = { title: 'nav_team', chef: true, render: function (ctx) {
     var date = ctx.params.d && core.parseDay(ctx.params.d) !== null ? ctx.params.d : F.today();
     return api.teamOverview(date).then(function (ov) {
@@ -256,7 +331,8 @@
       var label = t('week_label', { kw: ov.week.kw, year: ov.week.year }), sub = F.day(ov.week.from) + ' – ' + F.day(ov.week.to);
       ctx.setActions([M.btn(t('print'), 'print', function () { root.print(); }, 'tg-btn--sm'),
         h('a', { 'class': 'tg-btn tg-btn--sm', href: api.teamExportUrl(ym, 'detail'), download: '' }, ui.icon('download', 16), t('csv_team')),
-        h('a', { 'class': 'tg-btn tg-btn--sm', href: api.teamExportUrl(ym, 'payroll'), download: '' }, ui.icon('download', 16), t('csv_payroll'))]);
+        h('a', { 'class': 'tg-btn tg-btn--sm', href: api.teamExportUrl(ym, 'payroll'), download: '' }, ui.icon('download', 16), t('csv_payroll')),
+        h('a', { 'class': 'tg-btn tg-btn--sm', href: api.teamExportUrl(ym, 'datev'), download: '', title: t('csv_datev_h') }, ui.icon('euro', 16), t('csv_datev'))]);
       ctx.setPrint(h('div', { 'class': 'tg-printhead__in' }, h('b', null, t('nav_team') + ' · ' + label), h('span', null, ' · ' + sub)));
       wrap.appendChild(M.periodNav(label, function () { ctx.go('team', { d: core.addDays(ov.week.from, -7) }); }, function () { ctx.go('team', { d: core.addDays(ov.week.from, 7) }); }, function () { ctx.go('team'); }, sub));
       var people = ov.people || [], bad = (ov.violations || []).filter(function (v) { return v.level === 'verstoss'; }).length;
@@ -273,7 +349,7 @@
           h('span', { 'class': 'tg-person__s' }, p.state === 'working' ? t('present_since', { time: F.clock(p.since) }) : t('state_' + p.state)),
           h('span', { 'class': 'tg-person__v' }, t('vac_left_short', { n: p.vacationLeft != null ? p.vacationLeft : '–' }) + (p.remoteOk ? ' · ' + t('remote_short') : '')))));
       });
-      wrap.appendChild(M.card(t('present_t'), people.length ? pres : M.empty(t('team_none'), 'users')));
+      wrap.appendChild(liveBoardCard(ctx, people, function (p) { personDialog(p, ov.week, ctx); }, people.length ? pres : M.empty(t('team_none'), 'users')));
 
       // Heatmap
       var vmap = {};

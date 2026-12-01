@@ -18,9 +18,13 @@
   --tg-dark: var(--color-background-dark, var(--tg-fb-dark));
   --tg-primary: var(--color-primary-element, var(--tg-fb-primary));
   --tg-primary-text: var(--color-primary-element-text, var(--tg-fb-primary-text));
-  --tg-ok: var(--color-success, var(--tg-fb-ok));
-  --tg-warn: var(--color-warning, var(--tg-fb-warn));
-  --tg-err: var(--color-error, var(--tg-fb-err));
+  /* Nextcloud 32+ turned --color-success/-warning/-error into light backgrounds; the strong colours are --color-element-* */
+  --tg-ok: var(--color-element-success, var(--color-success, var(--tg-fb-ok)));
+  --tg-warn: var(--color-element-warning, var(--color-warning, var(--tg-fb-warn)));
+  --tg-err: var(--color-element-error, var(--color-error, var(--tg-fb-err)));
+  --tg-ok-text: var(--color-success-text, var(--tg-ok));
+  --tg-warn-text: var(--color-warning-text, var(--tg-warn));
+  --tg-err-text: var(--color-error-text, var(--tg-err));
   --tg-tint: color-mix(in srgb, var(--tg-primary) 9%, var(--tg-bg));
   --tg-tint2: color-mix(in srgb, var(--tg-primary) 18%, var(--tg-bg));
   --tg-ok-bg: color-mix(in srgb, var(--tg-ok) 14%, var(--tg-bg));
@@ -310,3 +314,195 @@ textarea.tg-input { min-height: 78px; resize: vertical; }
 .tg-vac .tg-pnav { margin-bottom: 8px; }
 .tg-chks { display: flex; flex-wrap: wrap; gap: 6px; }
 .tg-chks > .tg-chk { margin: 0; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; min-width: 30px; }
+
+/* =====================================================================================================================
+ * 0.3 design layer: depth, motion, illustrations, Smart Fix, live board, roll call, surcharges.
+ * Everything below only refines the tokens above; Nextcloud's own colours (and dark mode) still drive the palette.
+ * ===================================================================================================================== */
+:root {
+  --tg-violet: #7c4dde; --tg-absent: color-mix(in srgb, var(--tg-violet) 80%, var(--tg-text));
+  --tg-grad: linear-gradient(135deg, var(--tg-primary) 0%, color-mix(in srgb, var(--tg-primary) 55%, var(--tg-violet)) 100%);
+  --tg-grad-ok: linear-gradient(135deg, var(--tg-ok) 0%, color-mix(in srgb, var(--tg-ok) 60%, #0ea5a4) 100%);
+  --tg-radius: 18px;
+  --tg-shadow: 0 1px 1px rgba(16, 24, 40, .04), 0 2px 6px rgba(16, 24, 40, .05), 0 14px 34px -16px rgba(16, 24, 40, .16);
+  --tg-shadow-hi: 0 2px 4px rgba(16, 24, 40, .06), 0 18px 44px -14px rgba(16, 24, 40, .26);
+  --tg-ring-glow: drop-shadow(0 0 6px color-mix(in srgb, var(--tg-primary) 45%, transparent));
+  --tg-ease: cubic-bezier(.2, .8, .2, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tg-violet: #a78bfa;
+    --tg-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 2px 6px rgba(0, 0, 0, .35), 0 16px 40px -18px rgba(0, 0, 0, .7);
+    --tg-shadow-hi: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 22px 50px -16px rgba(0, 0, 0, .8);
+  }
+}
+body.theme--dark, [data-themes*="dark"] { --tg-violet: #a78bfa; }
+
+/* ---- motion primitives ---- */
+@keyframes tg-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes tg-grow { from { transform: scaleY(0); } }
+@keyframes tg-growx { from { transform: scaleX(0); } }
+@keyframes tg-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tg-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tg-ok) 55%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes tg-float { 50% { transform: translateY(-4px); } }
+@keyframes tg-shimmer { to { background-position: -200% 0; } }
+@keyframes tg-pop2 { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } }
+@keyframes tg-arrive { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tg-ok) 70%, transparent); transform: scale(.96); } 40% { transform: scale(1.03); } 100% { box-shadow: 0 0 0 18px transparent; transform: none; } }
+
+.tg-view-body > .tg-grid > *, .tg-view-body > .tg-grid > .tg-kpis > * { animation: tg-rise .5s var(--tg-ease) both; }
+.tg-view-body > .tg-grid > :nth-child(2) { animation-delay: .04s; } .tg-view-body > .tg-grid > :nth-child(3) { animation-delay: .08s; }
+.tg-view-body > .tg-grid > :nth-child(4) { animation-delay: .12s; } .tg-view-body > .tg-grid > :nth-child(5) { animation-delay: .16s; }
+.tg-view-body > .tg-grid > :nth-child(n+6) { animation-delay: .2s; }
+.tg-kpis > :nth-child(2) { animation-delay: .06s !important; } .tg-kpis > :nth-child(3) { animation-delay: .12s !important; } .tg-kpis > :nth-child(4) { animation-delay: .18s !important; }
+
+/* ---- surfaces ---- */
+.tg-card { border-color: color-mix(in srgb, var(--tg-border) 80%, transparent); border-radius: var(--tg-radius); transition: box-shadow .25s, transform .25s, border-color .25s; }
+.tg-section__head h2 { font-size: 17.5px; letter-spacing: -.01em; }
+.tg-kpi { position: relative; overflow: hidden; border-radius: 16px; padding: 16px 18px 14px; box-shadow: var(--tg-shadow); border-color: color-mix(in srgb, var(--tg-border) 75%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tg-primary) 4%, var(--tg-bg)) 0%, var(--tg-bg) 60%); transition: transform .2s var(--tg-ease), box-shadow .2s; }
+.tg-kpi::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: var(--tg-grad); opacity: .85; }
+.tg-kpi:hover { transform: translateY(-2px); box-shadow: var(--tg-shadow-hi); }
+.tg-kpi__v { font-size: 26px; font-weight: 780; letter-spacing: -.02em; }
+.tg-kpi__l { text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; font-weight: 700; order: -1; margin-bottom: 2px; }
+.tg-kpi--bad::before { background: var(--tg-err); } .tg-kpi--warn::before { background: var(--tg-warn); }
+.tg-pill { padding: 2px 10px; letter-spacing: .01em; }
+
+/* ---- buttons ---- */
+.tg-btn { transition: background .15s, transform .15s var(--tg-ease), box-shadow .2s, border-color .15s; }
+.tg-btn:hover { transform: translateY(-1px); }
+/* :is() lifts the specificity above Nextcloud's own button rules, which otherwise recolour primary buttons */
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn { background-color: var(--tg-bg); color: var(--tg-text); border: 1px solid var(--tg-border); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn:hover { background-color: var(--tg-hover); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn--primary { background: var(--tg-grad); border-color: transparent; color: var(--tg-primary-text); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--tg-primary) 80%, transparent); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn--primary:hover { background: var(--tg-grad); filter: brightness(1.07); box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--tg-primary) 90%, transparent); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn.tg-btn--go { background: var(--tg-grad-ok); border-color: transparent; color: #fff; box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--tg-ok) 90%, transparent); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn.tg-btn--stop, :is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn.tg-btn--danger { background: var(--tg-err); border-color: transparent; color: #fff; box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--tg-err) 90%, transparent); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn.tg-btn--warn { background: var(--tg-warn); border-color: transparent; color: #fff; box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--tg-warn) 90%, transparent); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn.tg-btn--remote { color: var(--tg-primary); border-color: var(--tg-primary); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn.tg-btn--danger-o { color: var(--tg-err-text); border-color: color-mix(in srgb, var(--tg-err) 45%, var(--tg-border)); }
+:is(.tg-app, .tg-pg, .tg-kiosk, .tg-modal, .tg-rc) .tg-btn[disabled] { filter: grayscale(.4); }
+/* readable text on the light status backgrounds */
+.tg-pill--ok, .tg-pos, .tg-ok, .tg-goline--working, .tg-st-working, .tg-person--working .tg-person__s { color: var(--tg-ok-text); }
+.tg-pill--warn, .tg-goline--pause, .tg-st-pause, .tg-kpi--warn .tg-kpi__v, .tg-rc__miss { color: var(--tg-warn-text); }
+.tg-pill--bad, .tg-neg, .tg-formerr, .tg-kpi--bad .tg-kpi__v { color: var(--tg-err-text); }
+.tg-rc__miss.is-done { color: var(--tg-ok-text); }
+.tg-sf__i--bad .tg-sf__ic { color: var(--tg-err-text); } .tg-sf__ic { color: var(--tg-warn-text); }
+.tg-btn--lg { border-radius: 18px; letter-spacing: -.005em; }
+
+/* ---- empty states with illustration ---- */
+.tg-empty { padding: 26px 12px 20px; gap: 10px; }
+.tg-illus { display: block; width: 120px; height: auto; animation: tg-float 5s ease-in-out infinite; }
+.tg-il-fill { fill: color-mix(in srgb, var(--tg-primary) 16%, var(--tg-bg)); } .tg-il-fill2 { fill: color-mix(in srgb, var(--tg-violet) 20%, var(--tg-bg)); }
+.tg-il-line { fill: none; stroke: color-mix(in srgb, var(--tg-primary) 70%, var(--tg-text)); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tg-il-accent { stroke: var(--tg-violet); } .tg-il-dot { fill: var(--tg-violet); opacity: .7; } .tg-il-dot2 { fill: var(--tg-primary); opacity: .5; }
+.tg-il-ok { fill: color-mix(in srgb, var(--tg-ok) 18%, var(--tg-bg)); } .tg-il-okline { fill: none; stroke: var(--tg-ok); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: tg-draw .7s .2s ease forwards; }
+.tg-il-spark { fill: #f5b301; }
+
+/* ---- skeleton ---- */
+.tg-skel { display: flex; flex-direction: column; gap: 10px; }
+.tg-skel i { display: block; height: 18px; border-radius: 9px; background: linear-gradient(90deg, var(--tg-hover) 25%, var(--tg-dark) 50%, var(--tg-hover) 75%); background-size: 200% 100%; animation: tg-shimmer 1.3s linear infinite; }
+.tg-skel i:nth-child(2) { width: 80%; } .tg-skel i:nth-child(3) { width: 60%; }
+
+/* ---- charts: grow in, glow ---- */
+.tg-ring__arc { filter: var(--tg-ring-glow); }
+.tg-c-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: tg-grow .7s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 35ms); }
+.tg-chart--hbars .tg-c-bar, .tg-c-bar[style] { transform-origin: 0 50%; animation-name: tg-growx; }
+.tg-c-col .tg-c-bar { transform-origin: 50% 100%; animation-name: tg-grow; }
+.tg-c-col .tg-c-val { animation: tg-rise .5s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 35ms + .35s); }
+.tg-c-block { transform-box: fill-box; transform-origin: 50% 0; animation: tg-grow .6s var(--tg-ease) both; }
+.tg-c-line { stroke-dasharray: 1; animation: tg-line 1.4s var(--tg-ease) both; }
+.tg-c-area { animation: tg-fade 1.2s .4s both; }
+.tg-c-dot { transform-box: fill-box; transform-origin: center; animation: tg-pop2 .4s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 60ms + .5s); }
+.tg-heat { transform-box: fill-box; transform-origin: center; animation: tg-pop2 .45s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 25ms); }
+
+/* ---- Smart Fix ---- */
+.tg-sf { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--tg-violet) 35%, var(--tg-border)); background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--tg-violet) 9%, var(--tg-bg)) 0%, var(--tg-bg) 55%); }
+.tg-sf--clean { border-color: color-mix(in srgb, var(--tg-ok) 30%, var(--tg-border)); background: radial-gradient(120% 140% at 100% 0%, var(--tg-ok-bg) 0%, var(--tg-bg) 55%); }
+.tg-sf__head { display: flex; gap: 12px; align-items: flex-start; } .tg-sf__head .tg-hint { margin: 2px 0 0; max-width: 62ch; }
+.tg-sf__head h2 { display: flex; align-items: center; gap: 8px; }
+.tg-sf__badge { flex: none; display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 13px; background: var(--tg-grad); color: #fff; box-shadow: 0 8px 20px -10px var(--tg-violet); }
+.tg-sf--clean .tg-sf__badge { background: var(--tg-grad-ok); }
+.tg-sf__count { display: inline-flex; min-width: 24px; height: 24px; padding: 0 8px; align-items: center; justify-content: center; border-radius: 999px; background: var(--tg-violet); color: #fff; font-size: 13px; font-weight: 800; animation: tg-pop2 .4s var(--tg-ease) both; }
+.tg-sf__count[hidden] { display: none; }
+.tg-sf__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tg-sf__i { display: grid; grid-template-columns: auto 1fr auto; gap: 12px 14px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--tg-bg); border: 1px solid var(--tg-border);
+  box-shadow: inset 4px 0 0 var(--tg-warn); animation: tg-rise .45s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 70ms + .1s); transition: opacity .4s, transform .4s var(--tg-ease), max-height .5s; max-height: 400px; }
+.tg-sf__i--bad { box-shadow: inset 4px 0 0 var(--tg-err); }
+.tg-sf__i.is-fixed { opacity: 0; transform: translateX(30px) scale(.98); }
+.tg-sf__ic { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 12px; background: var(--tg-warn-bg); color: var(--tg-warn-text); }
+.tg-sf__i--bad .tg-sf__ic { background: var(--tg-err-bg); color: var(--tg-err-text); }
+.tg-sf__main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tg-sf__t { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; } .tg-sf__p { font-size: 14px; }
+.tg-sf__fix { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 650;
+  color: color-mix(in srgb, var(--tg-violet) 85%, var(--tg-text)); background: color-mix(in srgb, var(--tg-violet) 12%, var(--tg-bg)); }
+.tg-sf__act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.tg-sf__clean { display: flex; gap: 14px; align-items: center; } .tg-sf__clean .tg-illus { width: 84px; flex: none; } .tg-sf__clean .tg-hint { margin: 2px 0 0; }
+@media (max-width: 720px) { .tg-sf__i { grid-template-columns: auto 1fr; } .tg-sf__act { grid-column: 1 / -1; justify-content: stretch; } .tg-sf__act .tg-btn { flex: 1 1 auto; } }
+
+/* ---- status palette shared by board, chips, kiosk ---- */
+.tg-pr--in { --pc: var(--tg-ok); } .tg-pr--pause { --pc: var(--tg-warn); } .tg-pr--remote { --pc: var(--tg-primary); }
+.tg-pr--absent { --pc: var(--tg-absent); } .tg-pr--done { --pc: color-mix(in srgb, var(--tg-muted) 70%, var(--tg-bg)); } .tg-pr--out { --pc: var(--tg-border); }
+
+/* ---- live board ---- */
+.tg-board { display: flex; flex-direction: column; gap: 14px; }
+.tg-board__top { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-end; justify-content: space-between; }
+.tg-board__big { display: flex; align-items: baseline; gap: 10px; } .tg-board__big b { font-size: 46px; line-height: 1; font-weight: 800; letter-spacing: -.03em; background: var(--tg-grad-ok); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tg-board__big span { color: var(--tg-muted); font-weight: 600; }
+.tg-board__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.tg-board__legend li { display: inline-flex; align-items: center; gap: 6px; } .tg-board__legend li.is-zero { opacity: .45; }
+.tg-board__legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); } .tg-board__legend span { color: var(--tg-muted); }
+.tg-board__bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--tg-dark); gap: 2px; }
+.tg-board__seg { display: block; height: 100%; background: var(--pc); transform-origin: 0 50%; animation: tg-growx .8s var(--tg-ease) both; }
+.tg-board__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.tg-chipp { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0 12px; align-items: center; width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: var(--tg-text);
+  border-radius: 16px; border: 1px solid var(--tg-border); background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 10%, var(--tg-bg)) 0%, var(--tg-bg) 70%);
+  animation: tg-rise .45s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 30ms); transition: transform .2s var(--tg-ease), box-shadow .2s; }
+button.tg-chipp { cursor: pointer; } button.tg-chipp:hover { transform: translateY(-2px); box-shadow: var(--tg-shadow-hi); }
+.tg-chipp__av { grid-row: span 2; position: relative; display: inline-flex; width: 42px; height: 42px; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; font-size: 14px;
+  color: var(--tg-text); background: color-mix(in srgb, var(--pc) 22%, var(--tg-bg)); box-shadow: 0 0 0 2.5px var(--pc); }
+.tg-chipp__dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--pc); border: 2px solid var(--tg-bg); }
+.tg-pr--in .tg-chipp__dot { animation: tg-pulse 2.2s infinite; }
+.tg-chipp__n { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tg-chipp__s { color: var(--tg-muted); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-pr--out.tg-chipp, .tg-pr--done.tg-chipp { opacity: .78; }
+
+/* ---- roll call (evacuation) ---- */
+.tg-rc { position: fixed; inset: 0; z-index: 10060; display: flex; align-items: stretch; justify-content: center; padding: 18px; overflow-y: auto; color: var(--tg-text);
+  background: var(--tg-bg) radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--tg-err) 22%, var(--tg-bg)) 0%, var(--tg-bg) 60%) no-repeat; animation: tg-fade .2s; }
+.tg-rc * { box-sizing: border-box; }
+.tg-rc__in { width: min(920px, 100%); display: flex; flex-direction: column; gap: 16px; }
+.tg-rc__head { display: flex; gap: 14px; align-items: flex-start; } .tg-rc__head h2 { margin: 0; font-size: clamp(22px, 3.4vw, 32px); letter-spacing: -.02em; } .tg-rc__head p { margin: 4px 0 0; color: var(--tg-muted); }
+.tg-rc__ic { flex: none; display: inline-flex; width: 52px; height: 52px; align-items: center; justify-content: center; border-radius: 16px; background: var(--tg-err); color: #fff; animation: tg-pulse 1.8s infinite; box-shadow: 0 0 0 0 var(--tg-err); }
+.tg-rc__stat { display: flex; gap: 18px; align-items: center; padding: 14px 18px; border-radius: 18px; background: var(--tg-bg); border: 1px solid var(--tg-border); box-shadow: var(--tg-shadow); }
+.tg-rc__ring { width: 92px; flex: none; } .tg-rc__ring svg { width: 100%; height: auto; }
+.tg-rc__count { font-size: clamp(20px, 3vw, 28px); font-weight: 800; letter-spacing: -.02em; } .tg-rc__miss { color: var(--tg-warn); font-weight: 700; } .tg-rc__miss.is-done { color: var(--tg-ok); }
+.tg-rc__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.tg-rc__p { width: 100%; min-height: 64px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0 12px; align-items: center; text-align: left; padding: 10px 14px; border-radius: 16px;
+  border: 2px solid var(--tg-border); background: var(--tg-bg); color: var(--tg-text); font: inherit; cursor: pointer; transition: border-color .2s, background .2s, transform .15s; }
+.tg-rc__p:active { transform: scale(.98); }
+.tg-rc__box { grid-row: span 2; display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 11px; border: 2px solid var(--tg-muted); color: transparent; transition: all .2s; }
+.tg-rc__n { font-weight: 750; font-size: 17px; } .tg-rc__s { color: var(--tg-muted); font-size: 13px; }
+.tg-rc__p.is-safe { border-color: var(--tg-ok); background: var(--tg-ok-bg); } .tg-rc__p.is-safe .tg-rc__box { background: var(--tg-ok); border-color: var(--tg-ok); color: #fff; animation: tg-pop2 .3s var(--tg-ease); }
+.tg-rc__act { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding-bottom: 12px; }
+@media print {
+  html.tg-rc-open body > *:not(.tg-rc) { display: none !important; }
+  html.tg-rc-open .tg-rc { position: static; background: #fff !important; padding: 0; } html.tg-rc-open .tg-rc__act, html.tg-rc-open .tg-rc__ic { display: none !important; }
+  .tg-rc__p { border: 1px solid #999 !important; min-height: 0; } .tg-rc__box { border-color: #000 !important; }
+}
+
+/* ---- surcharge hours ---- */
+.tg-sc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tg-sc__i { display: grid; grid-template-columns: auto minmax(0, 1.3fr) auto minmax(80px, 2fr); gap: 12px; align-items: center; padding: 8px 4px; animation: tg-rise .45s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.tg-sc__ic { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 11px; background: color-mix(in srgb, var(--sc) 16%, var(--tg-bg)); color: var(--sc); }
+.tg-sc__l { display: flex; flex-direction: column; font-weight: 650; } .tg-sc__l small { color: var(--tg-muted); font-weight: 500; font-size: 12px; }
+.tg-sc__v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tg-sc__bar { height: 10px; border-radius: 999px; background: var(--tg-dark); overflow: hidden; } .tg-sc__bar i { display: block; height: 100%; border-radius: 999px; background: var(--sc); transform-origin: 0 50%; animation: tg-growx .8s var(--tg-ease) both; animation-delay: calc(var(--i, 0) * 60ms + .2s); }
+.tg-sc__i--night25, .tg-sc__i--night40 { --sc: color-mix(in srgb, var(--tg-violet) 80%, var(--tg-primary)); } .tg-sc__i--sunday { --sc: var(--tg-warn); } .tg-sc__i--holiday125, .tg-sc__i--holiday150 { --sc: var(--tg-err); }
+@media (max-width: 560px) { .tg-sc__i { grid-template-columns: auto 1fr auto; } .tg-sc__bar { grid-column: 2 / -1; } }
+.tg-wagegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-view-body > .tg-grid > *, .tg-kpis > *, .tg-c-bar, .tg-c-val, .tg-c-block, .tg-c-line, .tg-c-area, .tg-c-dot, .tg-heat, .tg-sf__i, .tg-sf__count, .tg-board__seg, .tg-chipp, .tg-sc__i, .tg-sc__bar i,
+  .tg-illus, .tg-skel i, .tg-chipp__dot, .tg-rc__ic, .tg-il-okline { animation: none !important; }
+  .tg-c-line { stroke-dasharray: none; } .tg-il-okline { stroke-dashoffset: 0; }
+  .tg-btn:hover, .tg-kpi:hover, button.tg-chipp:hover { transform: none; }
+}

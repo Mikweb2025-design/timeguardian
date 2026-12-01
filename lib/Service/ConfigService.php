@@ -10,6 +10,7 @@ namespace OCA\TimeGuardian\Service;
 use OCA\TimeGuardian\AppInfo\Application;
 use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\QrSigner;
+use OCA\TimeGuardian\Domain\Surcharges;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
 use OCA\TimeGuardian\Domain\Vacation;
@@ -162,6 +163,49 @@ class ConfigService {
 		$this->set('last_weekly', $isoWeek);
 	}
 
+	/** may a kiosk account (not a manager) see the live presence board with names (default off: privacy) */
+	public function kioskBoard(): bool {
+		return $this->str('kiosk_board', '0') === '1';
+	}
+
+	/** wage type numbers of the payroll (DATEV style) export */
+	public function wageTypes(): array {
+		$j = json_decode($this->str('wage_types', ''), true);
+		return Surcharges::wageTypes(is_array($j) ? $j : []);
+	}
+
+	/** @return array<string,string> uid => personnel number */
+	private function payrollNumbers(): array {
+		$j = json_decode($this->str('payroll_numbers', ''), true);
+		return is_array($j) ? array_filter($j, static fn ($v, $k) => is_string($v) && is_string($k), ARRAY_FILTER_USE_BOTH) : [];
+	}
+
+	/** personnel number of a user for the payroll export ('' = not set, the export then uses the user id) */
+	public function payrollNo(string $uid): string {
+		return $this->payrollNumbers()[$uid] ?? '';
+	}
+
+	/** valid personnel number: 1-20 letters, digits, dash, dot, slash; '' or null clears it */
+	public static function validPayrollNo(mixed $v): ?string {
+		if ($v === null || $v === '') {
+			return '';
+		}
+		if (is_int($v)) {
+			$v = (string)$v;
+		}
+		return (is_string($v) && preg_match('#^[A-Za-z0-9][A-Za-z0-9./-]{0,19}$#D', trim($v))) ? trim($v) : null;
+	}
+
+	public function setPayrollNo(string $uid, string $no): void {
+		$all = $this->payrollNumbers();
+		if ($no === '') {
+			unset($all[$uid]);
+		} else {
+			$all[$uid] = $no;
+		}
+		$this->set('payroll_numbers', $all === [] ? '' : (string)json_encode($all));
+	}
+
 	/** the admin facing view (the webhook secret is never returned) */
 	public function toArray(): array {
 		return [
@@ -179,6 +223,8 @@ class ConfigService {
 			'vacationDays' => $this->vacationDays(),
 			'vacationExpiry' => $this->vacationExpiry(),
 			'liveWarnings' => $this->liveWarnings(),
+			'kioskBoard' => $this->kioskBoard(),
+			'wageTypes' => $this->wageTypes(),
 			'integrations' => [
 				'notifications' => $this->integration('notifications'),
 				'calendar' => $this->integration('calendar'),
@@ -242,7 +288,18 @@ class ConfigService {
 			return (is_int($v) && $v >= 0 && $v <= Vacation::MAX_DAYS) ? $v : null;
 		}, 'vacation_days');
 		$take('vacationExpiry', fn ($v) => Vacation::validExpiry($v) ? $v : null, 'vacation_expiry', fn ($v) => (string)$v);
-		foreach (['selfApproval' => 'self_approval', 'liveWarnings' => 'live_warnings', 'requireProject' => 'require_project', 'remotePunch' => 'remote_punch'] as $k => $store) {
+		$take('wageTypes', function ($v) {
+			if (!is_array($v)) {
+				return null;
+			}
+			foreach ($v as $k => $x) {
+				if (!in_array($k, Surcharges::WAGE_KEYS, true) || !(is_string($x) || is_int($x)) || !preg_match('/^\d{1,6}$/D', (string)$x)) {
+					return null;
+				}
+			}
+			return (string)json_encode(Surcharges::wageTypes($v));
+		}, 'wage_types');
+		foreach (['selfApproval' => 'self_approval', 'liveWarnings' => 'live_warnings', 'requireProject' => 'require_project', 'remotePunch' => 'remote_punch', 'kioskBoard' => 'kiosk_board'] as $k => $store) {
 			$take($k, fn ($v) => is_bool($v) ? $v : (in_array($v, ['0', '1', 0, 1], true) ? (bool)$v : null), $store, fn ($v) => $v ? '1' : '0');
 		}
 		if (array_key_exists('integrations', $in)) {

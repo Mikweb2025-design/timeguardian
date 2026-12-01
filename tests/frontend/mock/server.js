@@ -41,6 +41,7 @@ function addEntry(uid, day, s, e, pause, project, source) {
   S.entries = S.entries.filter((e) => !(e.uid === 'anna' && e.day === t0 && e.endMin !== null)); // Anna: nur offener Block
   S.absences.push({ id: 1, uid: 'anna', kind: 'vacation', fromDay: core.addDays(t0, 20), toDay: core.addDays(t0, 31), status: 'approved' }, { id: 2, uid: 'ben', kind: 'vacation', fromDay: core.addDays(t0, 5), toDay: core.addDays(t0, 9), status: 'pending' }, { id: 3, uid: 'anna', kind: 'sick', fromDay: core.addDays(t0, -30), toDay: core.addDays(t0, -29), status: 'approved' });
   S.corrections.push({ id: 1, uid: 'ben', entryId: S.entries.find((e) => e.uid === 'ben' && e.endMin).id, reason: 'Ausstempeln vergessen', status: 'pending', proposed: { startMin: 480, endMin: 1000, pauseMin: 45 } });
+  ['boss', 'anna'].forEach((u, i) => S.devices.push({ id: 900 + i, uid: u, token: 'seed-' + u, label: i ? 'iPhone' : 'Pixel 8', createdAt: new Date(Date.now() - 20 * 86400000).toISOString(), lastUsed: new Date().toISOString(), expiresAt: new Date(Date.now() + 160 * 86400000).toISOString(), revoked: false }));
   S.audit.push({ id: 1, at: new Date().toISOString(), actor: 'anna', uid: 'anna', kind: 'entry.update', entity: 'entry', entityId: 5, before: { pauseMin: 30 }, after: { pauseMin: 45 } });
 })();
 
@@ -195,7 +196,9 @@ const server = http.createServer(async (req, res) => {
     const d = dayObj(uid, en.day, uid); return send(res, 200, { entry: entryJson(en, uid), newViolations: [], violations: d.violations });
   }
   if (api === '/week') return send(res, 200, weekObj(uid, q.get('date') || t0, uid));
-  if (api === '/month') { const ym = q.get('ym') || core.ymOf(t0), pr = period(uid, ym + '-01', ym + '-' + pad(core.daysInMonth(ym)), uid); const bp = {}; pr.days.forEach((d) => d.entries.forEach((e) => { bp[e.project || ''] = (bp[e.project || ''] || 0) + e.netMin; })); return send(res, 200, Object.assign({ ym, from: ym + '-01', to: ym + '-' + pad(core.daysInMonth(ym)) }, pr, { byProject: Object.keys(bp).map((k) => ({ project: k || null, netMin: bp[k] })) })); }
+  if (api === '/month') { const ym = q.get('ym') || core.ymOf(t0), pr = period(uid, ym + '-01', ym + '-' + pad(core.daysInMonth(ym)), uid); const bp = {}; pr.days.forEach((d) => d.entries.forEach((e) => { bp[e.project || ''] = (bp[e.project || ''] || 0) + e.netMin; })); const sc = { night25: 0, night40: 0, sunday: 0, holiday125: 0, holiday150: 0 }; S.entries.filter((e) => e.uid === uid && e.day.slice(0, 7) === ym && e.endMin !== null).forEach((e) => { sc.night25 += Math.max(0, e.endMin - Math.max(e.startMin, 1200)); if (core.dow(e.day) === 6) sc.sunday += e.endMin - e.startMin - e.pauseMin; if (HOLIDAYS[e.day.slice(5)]) sc.holiday125 += e.endMin - e.startMin - e.pauseMin; });
+    if (uid === 'boss' || uid === 'anna') { sc.night25 += 135; sc.sunday += 270; sc.night40 += 45; }
+    return send(res, 200, Object.assign({ ym, from: ym + '-01', to: ym + '-' + pad(core.daysInMonth(ym)) }, pr, { byProject: Object.keys(bp).map((k) => ({ project: k || null, netMin: bp[k] })), surcharges: sc })); }
   if (api === '/account') return send(res, 200, accOf(uid));
   if (api === '/violations') return send(res, 200, { violations: period(uid, q.get('from'), q.get('to'), uid).violations });
   if (api === '/pair' && verb === 'POST') { const token = require('crypto').randomBytes(32).toString('hex'); const code = Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); S.pair[token] = { uid, exp: Date.now() + 300000, used: false, code }; S.pair['code:' + code] = S.pair[token]; const url = 'http://' + req.headers.host + BASE + '/pair/' + token; return send(res, 201, { token, code: code.slice(0, 4) + '-' + code.slice(4), url, qrText: url, expires: new Date(Date.now() + 300000).toISOString(), expiresInSec: 300 }); }
@@ -213,6 +216,40 @@ const server = http.createServer(async (req, res) => {
   }
   if ((m = /^\/team\/person\/([^/]+)(\/target)?$/.exec(api))) { if (needChef()) return; const pu = m[1]; if (!USERS[pu]) return err(res, 404, 'not_found', 'Nicht gefunden.'); if (m[2]) { S.conf[pu].weeklyMin = +body.weeklyMin; S.conf[pu].daysMask = +body.daysMask; return send(res, 200, { conf: S.conf[pu] }); } const pr = period(pu, q.get('from') || core.monday(t0), q.get('to') || core.addDays(core.monday(t0), 6), uid); return send(res, 200, { user: { uid: pu, name: USERS[pu], state: S.state[pu] }, entries: [], days: pr.days, violations: pr.violations, account: accOf(pu) }); }
   if (api === '/audit') return send(res, 200, { audit: S.audit.filter((a) => chef || a.uid === uid) });
+  // 0.3: Smart Fix, Live-Anwesenheit, Zuschläge, Konfiguration (vereinfachte Nachbildung von docs/API.md)
+  if (api === '/assistant') {
+    const own = S.entries.filter((e) => e.uid === uid && e.endMin !== null && e.day < t0 && e.day >= core.addDays(t0, -7)).sort((a, b) => b.day.localeCompare(a.day));
+    const out = [];
+    const noBreak = own.find((e) => e.endMin - e.startMin - e.pauseMin > 360 && e.pauseMin < 30);
+    const forgot = own.find((e) => e !== noBreak);
+    if (forgot && uid !== 'dario') out.push({ id: 'forgot_out:' + forgot.day + ':' + forgot.id, kind: 'forgot_out', day: forgot.day, entryId: forgot.id, level: 'bad', mode: 'correction', fix: { end: '16:30', pauseMin: 30 }, facts: { startHM: core.clockOf(forgot.startMin), runningMin: 900, netMin: 480, usual: true } });
+    if (noBreak) out.push({ id: 'missing_break:' + noBreak.day + ':' + noBreak.id, kind: 'missing_break', day: noBreak.day, entryId: noBreak.id, level: 'bad', mode: 'edit', fix: { pauseMin: 30 }, facts: { netMin: noBreak.endMin - noBreak.startMin - noBreak.pauseMin, pauseMin: noBreak.pauseMin, requiredMin: 30, addMin: 30 - noBreak.pauseMin } });
+    let md = core.addDays(t0, -1); while (core.dow(md) > 4) md = core.addDays(md, -1);
+    if (uid !== 'dario') out.push({ id: 'missing_day:' + md + ':0', kind: 'missing_day', day: md, entryId: null, level: 'hint', mode: 'add', fix: { start: '08:00', end: '16:30', pauseMin: 30 }, facts: { sollMin: 480, usual: true } });
+    return send(res, 200, { suggestions: out, typical: { startHM: '08:00', endHM: '16:30' }, asOf: new Date().toISOString() });
+  }
+  if (api === '/presence') {
+    if (needChef()) return;
+    const extra = [['emma', 'Emma Braun', 'working', 'home'], ['finn', 'Finn Ott', 'done', null], ['greta', 'Greta Wolf', 'none', null], ['hanna', 'Hanna Lenz', 'working', null], ['ivo', 'Ivo Marin', 'working', null], ['jana', 'Jana Peters', 'none', null]];
+    const ago = (m) => new Date(Date.now() - m * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const ppl = ['anna', 'ben', 'chiara', 'dario'].map((u) => ({ uid: u, name: USERS[u], st: S.state[u], loc: null })).concat(extra.map((x, i) => ({ uid: x[0], name: x[1], st: { state: x[2], since: x[2] === 'none' ? null : ago(60 + i * 37), pauseSince: null }, loc: x[3] })));
+    const absToday = (u) => { const a = S.absences.find((x) => x.uid === u && x.status === 'approved' && x.fromDay <= t0 && x.toDay >= t0); return a ? a.kind : (u === 'greta' ? 'vacation' : u === 'dario' ? 'sick' : null); };
+    const rows = ppl.map((p) => { const st = p.st.state, ab = absToday(p.uid); const status = st === 'working' ? (p.loc ? 'remote' : 'in') : st === 'pause' ? 'pause' : ab ? 'absent' : st === 'done' ? 'done' : 'out';
+      return { key: require('crypto').createHash('sha256').update(p.uid).digest('hex').slice(0, 12), name: p.name, initials: core.initials(p.name), status, since: status === 'pause' ? p.st.pauseSince : (status === 'out' || status === 'absent') ? null : p.st.since, onSite: status === 'in' || status === 'pause', uid: p.uid, location: p.loc, absence: status === 'absent' ? ab : null }; });
+    const order = core.BOARD_ORDER; rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.name.localeCompare(b.name));
+    const counts = {}; order.forEach((k) => { counts[k] = rows.filter((r) => r.status === k).length; });
+    const onSite = rows.filter((r) => r.onSite).length;
+    return send(res, 200, { counts, total: rows.length, onSite, rollCall: onSite, detailed: true, asOf: new Date().toISOString(), people: rows });
+  }
+  if (api === '/setup') return send(res, 200, { roles: { teamGroup: 'tg-team', chefs: ['Bernd Chef'] }, checklist: { complete: true, done: 6, total: 6, steps: [] } });
+  if (api === '/config') {
+    if (needChef()) return;
+    S.cfg = Object.assign(S.cfg || { chefGroup: 'tg-chef', teamGroup: 'tg-team', kioskGroup: '', state: 'BY', timezone: 'Europe/Berlin', defaultWeeklyMin: 2400, defaultDaysMask: 31, retentionDays: 1095, selfApproval: false, requireProject: false, remotePunch: true, vacationDays: 30, vacationExpiry: '03-31', liveWarnings: true, kioskBoard: true,
+      wageTypes: { work: '100', overtime: '200', night25: '310', night40: '311', sunday: '320', holiday125: '330', holiday150: '331', vacation: '400', sick: '410' },
+      integrations: { notifications: true, calendar: true, absenceCalendar: false, deck: false, talk: false }, deckStackId: null, talkRoomToken: '', webhookUrl: '', hasWebhookSecret: false }, verb === 'PUT' ? body : {});
+    return send(res, 200, { config: S.cfg, locked: ['chefGroup', 'teamGroup', 'kioskGroup'], canEditGroups: false, roles: { chefGroup: 'tg-chef', chefGroupExists: true, teamGroup: 'tg-team', teamGroupExists: true, kioskGroup: '', chefs: ['Bernd Chef'], members: Object.values(USERS), memberCount: 5 }, thresholds: { warnDayMin: 570, warnBreakMin: 345, forgottenMin: 720, limitDayMin: 600 } });
+  }
+  if (api === '/projects') return send(res, 200, { projects: [{ id: 1, code: 'Support', name: 'Support', active: true }, { id: 2, code: 'Interna', name: 'Interna', active: true }, { id: 3, code: 'Angebote', name: 'Angebote', active: true }] });
   if (api === '/kiosk/code') { if (needChef()) return; const win = Math.floor(Date.now() / 60000), left = 60 - (Date.now() % 60000) / 1000; const url = 'http://' + req.headers.host + BASE + '/s/' + win + '.' + require('crypto').createHash('sha256').update('k' + win).digest('hex').slice(0, 16); return send(res, 200, { url, qrText: url, window: win, expiresInSec: Math.round(left), windowSec: 60 }); }
   if (api === '/export.csv' || api === '/team/export.csv') return send(res, 200, csv([['day', 'net'], [t0, '480']]), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="export.csv"' });
   if (api === '/export.json') return send(res, 200, { uid, entries: S.entries.filter((e) => e.uid === uid).length });

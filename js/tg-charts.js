@@ -64,7 +64,7 @@
     }
     var every = opts.labelEvery || 1;
     L.bars.forEach(function (b) {
-      var d = b.item.day, g = s('g', { 'class': 'tg-c-col' + (d.today ? ' is-today' : '') + (d.weekend ? ' is-weekend' : '') });
+      var d = b.item.day, g = s('g', { 'class': 'tg-c-col' + (d.today ? ' is-today' : '') + (d.weekend ? ' is-weekend' : ''), style: '--i:' + b.index });
       if (d.weekend) { g.appendChild(s('rect', { x: b.cx - (W - L.padL - 8) / items.length / 2, y: L.padT, width: (W - L.padL - 8) / items.length, height: L.ih, 'class': 'tg-c-weekend' })); }
       var cls = 'tg-c-bar' + (d.flag === 'bad' ? ' tg-c-bar--bad' : d.flag === 'hint' ? ' tg-c-bar--hint' : '') + (d.today ? ' tg-c-bar--today' : '');
       if (b.h > 0) {
@@ -124,9 +124,9 @@
     }
     if (!points.length) { return svg; }
     svg.appendChild(s('path', { d: L.area, 'class': 'tg-c-area' }));
-    svg.appendChild(s('path', { d: L.d, 'class': 'tg-c-line', fill: 'none' }));
+    svg.appendChild(s('path', { d: L.d, 'class': 'tg-c-line', fill: 'none', pathLength: 1 }));
     L.pts.forEach(function (q, i) {
-      var c = s('circle', { cx: q.x, cy: q.y, r: i === L.pts.length - 1 ? 5 : 3.5, 'class': 'tg-c-dot' + (q.p.value < 0 ? ' tg-c-dot--neg' : '') });
+      var c = s('circle', { cx: q.x, cy: q.y, r: i === L.pts.length - 1 ? 5 : 3.5, 'class': 'tg-c-dot' + (q.p.value < 0 ? ' tg-c-dot--neg' : ''), style: '--i:' + i });
       c.appendChild(s('title', null, q.p.label + ': ' + core.fmtSignedHM(q.p.value)));
       svg.appendChild(c);
       if (points.length <= 14 || i % 2 === 0 || i === points.length - 1) { svg.appendChild(text(q.x, H - 9, q.p.label, 'tg-c-axis', 'middle')); }
@@ -148,7 +148,7 @@
         var lv = core.heatLevel(m, opts.dayTarget || 480);
         var flag = r.flags && r.flags[di];
         var g = s('g', null);
-        var rc = s('rect', { x: nameW + cw * di + 2, y: y + 2, width: cw - 4, height: rh - 4, rx: 8, 'class': 'tg-heat tg-heat--' + lv + (flag === 'bad' ? ' is-bad' : flag === 'hint' ? ' is-hint' : '') });
+        var rc = s('rect', { x: nameW + cw * di + 2, y: y + 2, width: cw - 4, height: rh - 4, rx: 8, style: '--i:' + (di + ri), 'class': 'tg-heat tg-heat--' + lv + (flag === 'bad' ? ' is-bad' : flag === 'hint' ? ' is-hint' : '') });
         rc.appendChild(s('title', null, r.name + ' · ' + dayLabels[di] + ': ' + core.fmtHM(m)));
         g.appendChild(rc);
         if (m) { g.appendChild(text(nameW + cw * di + cw / 2, y + rh / 2 + 4, core.fmtH(m, TG.i18n.lang()).replace(' h', ''), 'tg-c-heatval' + (lv >= 3 ? ' is-inv' : ''), 'middle')); }
@@ -173,7 +173,7 @@
     rows.forEach(function (r, i) {
       var y = top + i * rh;
       svg.appendChild(text(nameW - 10, y + rh / 2 + 4, core.clampStr(r.name, 16), 'tg-c-name', 'end'));
-      var rc = s('rect', { x: nameW, y: y + 5, width: Math.max(3, x(r.value) - nameW), height: rh - 12, rx: 6, 'class': 'tg-c-bar' + (r.flag === 'bad' ? ' tg-c-bar--bad' : r.flag === 'hint' ? ' tg-c-bar--hint' : '') });
+      var rc = s('rect', { x: nameW, y: y + 5, width: Math.max(3, x(r.value) - nameW), height: rh - 12, rx: 6, style: '--i:' + i, 'class': 'tg-c-bar' + (r.flag === 'bad' ? ' tg-c-bar--bad' : r.flag === 'hint' ? ' tg-c-bar--hint' : '') });
       rc.appendChild(s('title', null, r.name + ': ' + core.fmtHM(r.value)));
       svg.appendChild(rc);
       svg.appendChild(text(x(r.value) + 6, y + rh / 2 + 4, core.fmtH(r.value, TG.i18n.lang()), 'tg-c-val', 'start'));

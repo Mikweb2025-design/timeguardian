@@ -37,7 +37,7 @@
       (title || actions) ? h('header', { 'class': 'tg-section__head' }, title ? h('h2', null, title) : h('span'), actions ? h('div', { 'class': 'tg-section__actions' }, actions) : null) : null, body);
   }
   function pill(text, tone) { return h('span', { 'class': 'tg-pill' + (tone ? ' tg-pill--' + tone : '') }, text); }
-  function empty(text, icon) { return h('div', { 'class': 'tg-empty' }, ui.icon(icon || 'info', 28), h('p', null, text)); }
+  function empty(text, icon) { return h('div', { 'class': 'tg-empty' }, ui.illus(icon || 'info'), h('p', null, text)); }
   function loading() { return h('div', { 'class': 'tg-loading', 'aria-busy': 'true' }, h('div', { 'class': 'tg-spin' }), h('span', null, t('loading'))); }
   function errBox(err, retry) {
     var msg = (err && err.code === 'offline') ? t('err_offline_p') : (err && err.message && err.message !== err.code ? err.message : t('err_generic_p'));
@@ -88,13 +88,13 @@
     var me = S.me, today = F.today();
     var isEdit = !!entry;
     var dayIn = h('input', { type: 'date', value: entry ? entry.day : (opts.day || today), max: today, min: core.addDays(today, -31), 'class': 'tg-input' });
-    var startIn = h('input', { type: 'time', value: entry ? entry.startHM : '', 'class': 'tg-input', step: '60' });
-    var endIn = h('input', { type: 'time', value: entry && entry.endHM ? entry.endHM : '', 'class': 'tg-input', step: '60' });
-    var pauseIn = h('input', { type: 'number', min: '0', max: '600', step: '5', value: entry ? String(entry.pauseMin) : '0', 'class': 'tg-input', inputmode: 'numeric' });
+    var startIn = h('input', { type: 'time', value: entry ? entry.startHM : (opts.start || ''), 'class': 'tg-input', step: '60' });
+    var endIn = h('input', { type: 'time', value: entry && entry.endHM ? entry.endHM : (opts.end || ''), 'class': 'tg-input', step: '60' });
+    var pauseIn = h('input', { type: 'number', min: '0', max: '600', step: '5', value: entry ? String(entry.pauseMin) : String(opts.pauseMin || 0), 'class': 'tg-input', inputmode: 'numeric' });
     var projList = null, projIn;
     if ((me.projects || []).length) { projIn = projectSelect(me.projects, entry && entry.project ? entry.project : '', true); }
     else { projIn = h('input', { type: 'text', maxlength: '64', value: entry && entry.project ? entry.project : '', 'class': 'tg-input', autocomplete: 'off' }); }
-    var noteIn = h('input', { type: 'text', maxlength: '255', value: entry && entry.note ? entry.note : '', 'class': 'tg-input', autocomplete: 'off' });
+    var noteIn = h('input', { type: 'text', maxlength: '255', value: entry && entry.note ? entry.note : (opts.note || ''), 'class': 'tg-input', autocomplete: 'off' });
     var prev = h('div', { 'class': 'tg-preview', 'aria-live': 'polite' });
     var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
     var cache = {};
@@ -138,14 +138,15 @@
     return ui.modal(isEdit ? t('entry_edit') : t('entry_new'), body, [{ label: t('cancel'), value: null }, { label: t('save'), primary: true, action: save }]);
   }
 
-  function correctionDialog(entry) {
+  function correctionDialog(entry, reasonText) {
     var me = S.me;
     var startIn = h('input', { type: 'time', value: entry.startHM || '', 'class': 'tg-input' });
     var endIn = h('input', { type: 'time', value: entry.endHM || '', 'class': 'tg-input' });
     var pauseIn = h('input', { type: 'number', min: '0', max: '600', step: '5', value: String(entry.pauseMin || 0), 'class': 'tg-input' });
     var reason = h('textarea', { rows: '3', maxlength: '500', 'class': 'tg-input', placeholder: t('corr_reason_ph') });
+    if (reasonText) { reason.value = reasonText; }
     var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
-    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-muted' }, F.dayLong(entry.day) + ' · ' + (entry.startHM || '') + '–' + (entry.endHM || '…') + ' · ' + t('pause_short') + ' ' + (entry.pauseMin || 0) + ' min'),
+    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-muted' }, F.dayLong(entry.day) + ' · ' + (entry.startHM || '') + '–' + (entry.origEndHM !== undefined ? (entry.origEndHM || '…') : (entry.endHM || '…')) + ' · ' + t('pause_short') + ' ' + (entry.pauseMin || 0) + ' min'),
       h('div', { 'class': 'tg-row2' }, ui.field(t('f_start'), startIn), ui.field(t('f_end'), endIn)), ui.field(t('f_pause_l'), pauseIn), ui.field(t('corr_reason'), reason), errEl);
     return ui.modal(t('corr_new'), body, [{ label: t('cancel'), value: null }, { label: t('corr_send'), primary: true, action: function (boxEl, close) {
       if (reason.value.trim().length < 3) { errEl.textContent = t('f_reason'); errEl.removeAttribute('hidden'); return; }

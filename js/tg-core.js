@@ -335,6 +335,45 @@
     return others.some(function (o) { return a.startMin < o.endMin && a.endMin > o.startMin; });
   }
 
+  /* ---------- 0.3: Smart Fix, Anwesenheitstafel, Zuschläge, Animation ---------- */
+  // Vorschlag aus /api/assistant -> konkreter API-Aufruf (rein, damit testbar). reason = Text für Korrekturanträge.
+  function fixRequest(sg, reason) {
+    if (!sg || !sg.mode) { return null; }
+    var f = sg.fix || {};
+    if (sg.mode === 'edit' && sg.entryId) { return { op: 'updateEntry', id: sg.entryId, body: { pauseMin: f.pauseMin } }; }
+    if (sg.mode === 'delete' && sg.entryId) { return { op: 'deleteEntry', id: sg.entryId }; }
+    if (sg.mode === 'add') { return { op: 'addEntry', body: { day: sg.day, start: f.start, end: f.end, pauseMin: f.pauseMin || 0, note: reason || null } }; }
+    if (sg.mode === 'correction' && sg.entryId) {
+      var b = { entryId: sg.entryId, reason: reason || 'Smart Fix' };
+      if (f.end) { b.end = f.end; }
+      if (f.pauseMin != null) { b.pauseMin = f.pauseMin; }
+      return { op: 'addCorrection', body: b };
+    }
+    return null;
+  }
+  // Evakuierung/Appell: wer ist (laut Liste) vor Ort, wer ist schon abgehakt
+  function rollCallSummary(people, checked) {
+    var list = (people || []).filter(function (p) { return p.onSite; }), safe = 0;
+    list.forEach(function (p) { if (checked && checked[p.key]) { safe++; } });
+    return { total: list.length, safe: safe, missing: list.length - safe, done: list.length > 0 && safe === list.length };
+  }
+  // Anteile der Tafel für den Segmentbalken (Prozent, Summe 100 bei total > 0)
+  var BOARD_ORDER = ['in', 'pause', 'remote', 'absent', 'done', 'out'];
+  function boardSegments(counts, total) {
+    var out = [];
+    if (!total) { return out; }
+    BOARD_ORDER.forEach(function (k) { var n = (counts && counts[k]) || 0; if (n > 0) { out.push({ key: k, n: n, pct: Math.round(n / total * 1000) / 10 }); } });
+    return out;
+  }
+  // Zuschlagsstunden: nur Arten mit Minuten, in fester Reihenfolge
+  var SURCHARGE_KEYS = ['night25', 'night40', 'sunday', 'holiday125', 'holiday150'];
+  function surchargeList(s) {
+    return SURCHARGE_KEYS.filter(function (k) { return s && s[k] > 0; }).map(function (k) { return { key: k, min: s[k] }; });
+  }
+  function easeOutCubic(x) { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); }
+  // Zwischenwert einer Zählanimation (ganzzahlig) nach elapsed von ms
+  function tween(from, to, elapsed, ms) { return Math.round(from + (to - from) * easeOutCubic(ms > 0 ? elapsed / ms : 1)); }
+
   /* ---------- Sonstiges ---------- */
   function initials(name) {
     var p = String(name || '?').trim().split(/\s+/).filter(Boolean);
@@ -364,6 +403,7 @@
     parseScanText: parseScanText, sameApp: sameApp, CODE_RE: CODE_RE, TOKEN_RE: TOKEN_RE,
     clockTz: clockTz, fmtDayShort: fmtDayShort, fmtDayLong: fmtDayLong, fmtDayMonth: fmtDayMonth, fmtMonth: fmtMonth, fmtMonthShort: fmtMonthShort, fmtDateTime: fmtDateTime,
     previewRules: previewRules, blocksOverlap: blocksOverlap,
+    fixRequest: fixRequest, rollCallSummary: rollCallSummary, boardSegments: boardSegments, BOARD_ORDER: BOARD_ORDER, surchargeList: surchargeList, SURCHARGE_KEYS: SURCHARGE_KEYS, easeOutCubic: easeOutCubic, tween: tween,
     initials: initials, deviceLabelDefault: deviceLabelDefault, clampStr: clampStr, csvDownloadName: csvDownloadName, sum: sum
   };
 });

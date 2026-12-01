@@ -18,6 +18,7 @@ use OCA\TimeGuardian\Domain\Csv;
 use OCA\TimeGuardian\Domain\Dates;
 use OCA\TimeGuardian\Domain\Projects;
 use OCA\TimeGuardian\Domain\Report;
+use OCA\TimeGuardian\Domain\Surcharges;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -48,7 +49,10 @@ class ExportService {
 	private const PAYROLL_HEAD = ['uid', 'name', 'month', 'target_min', 'net_min', 'credit_min', 'delta_min', 'vacation_days', 'sick_days', 'flex_days', 'trip_days', 'holidays', 'balance_end_min',
 		'remote_days', 'vacation_entitlement', 'vacation_taken', 'vacation_remaining', 'signoff'];
 	private const PROJECT_HEAD = ['month', 'project', 'project_name', 'uid', 'name', 'net_min'];
-	public const FORMATS = ['detail', 'payroll', 'projects'];
+	public const FORMATS = ['detail', 'payroll', 'projects', 'datev'];
+	/** descriptions of the wage types in the DATEV style export (German payroll vocabulary) */
+	private const WAGE_LABELS = ['work' => 'Arbeitszeit', 'overtime' => 'Mehrarbeit', 'night25' => 'Nachtarbeit 25 %', 'night40' => 'Nachtarbeit 40 %',
+		'sunday' => 'Sonntagsarbeit 50 %', 'holiday125' => 'Feiertagsarbeit 125 %', 'holiday150' => 'Feiertagsarbeit 150 %', 'vacation' => 'Urlaub', 'sick' => 'Krankheit'];
 	private const WEEKDAYS = [
 		'de' => ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
 		'en' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -110,6 +114,31 @@ class ExportService {
 			$remote, $vac['entitlement'], $vac['taken'], $vac['remaining'], $so['state']];
 	}
 
+	/** wage type rows (DATEV style) of one person and month */
+	private function datevRows(string $uid, string $from, string $to): array {
+		$days = $this->reports->days($uid, $from, $to);
+		$tot = Report::totals($days);
+		$vac = 0;
+		$sick = 0;
+		foreach ($days as $d) {
+			if ($d['absence'] !== null && $d['sollMin'] > 0) {
+				$vac += $d['absence']['kind'] === 'vacation' ? 1 : 0;
+				$sick += $d['absence']['kind'] === 'sick' ? 1 : 0;
+			}
+		}
+		$rows = array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $from, $to));
+		$no = $this->config->payrollNo($uid);
+		return Surcharges::datevRows([
+			'payrollNo' => $no === '' ? $uid : $no,
+			'name' => $this->access->displayName($uid),
+			'netMin' => $tot['netMin'],
+			'overtimeMin' => $tot['deltaMin'],
+			'vacationDays' => $vac,
+			'sickDays' => $sick,
+			'surcharges' => $this->reports->surcharges($uid, $rows, $from, $to),
+		], $this->config->wageTypes(), self::WAGE_LABELS, substr($from, 0, 7));
+	}
+
 	/** @param list<string> $uids */
 	private function projectRows(array $uids, string $from, string $to): array {
 		$people = [];
@@ -124,6 +153,13 @@ class ExportService {
 	private function build(array $uids, string $from, string $to, string $format): string {
 		if ($format === 'projects') {
 			return Csv::build(self::PROJECT_HEAD, $this->projectRows($uids, $from, $to), true);
+		}
+		if ($format === 'datev') {
+			$rows = [];
+			foreach ($uids as $u) {
+				array_push($rows, ...$this->datevRows($u, $from, $to));
+			}
+			return Csv::build(Surcharges::DATEV_HEAD, $rows, true, ';');
 		}
 		if ($format === 'payroll') {
 			return Csv::build(self::PAYROLL_HEAD, array_map(fn ($u) => $this->payrollRow($u, $from, $to), $uids), true);

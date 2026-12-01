@@ -79,14 +79,26 @@
       dateEl.textContent = d.toLocaleDateString({ de: 'de-DE', en: 'en-GB', it: 'it-IT' }[TG.i18n.lang()] || 'de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     }
 
-    /* ---------- Anwesenheit ---------- */
+    /* ---------- Anwesenheit (Live-Tafel, 0.3) ---------- */
+    var prev = {};
+    function chip(r, isNew) {
+      var sub = r.status === 'pause' ? t('pr_st_pause') : (r.since ? t('pr_since', { time: core.clockTz(r.since, el.getAttribute('data-tz') || undefined) }) : t('pr_st_' + r.status));
+      return h('li', { 'class': 'tg-kchip tg-pr--' + r.status + (isNew ? ' is-new' : '') },
+        h('span', { 'class': 'tg-kchip__av' }, r.initials, h('i', { 'aria-hidden': 'true' })), h('span', { 'class': 'tg-kchip__t' }, h('b', null, r.name), h('small', null, sub)));
+    }
     function loadPresence() {
-      api.teamOverview().then(function (ov) {
-        var people = (ov.people || []).filter(function (p) { return p.state === 'working' || p.state === 'pause'; });
-        var shown = people.slice(0, 14), more = people.length - shown.length;
-        ui.mount(presEl, [h('div', { 'class': 'tg-k__count' }, h('b', null, String(people.length)), h('span', null, t('kiosk_of', { n: (ov.people || []).length }))),
-          people.length ? h('ul', { 'class': 'tg-k__names' }, shown.map(function (p) { return h('li', { 'class': p.state === 'pause' ? 'is-pause' : '' }, h('i', { 'aria-hidden': 'true' }), p.name); }).concat(more > 0 ? [h('li', { 'class': 'tg-k__more' }, t('kiosk_more', { n: more }))] : [])) : h('div', { 'class': 'tg-muted' }, t('kiosk_nobody'))]);
-      }, function () { /* kein Chef: Anwesenheit nicht verfügbar */ if (!S.people) { ui.mount(presEl, h('div', { 'class': 'tg-muted' }, t('kiosk_presence_na'))); } S.people = S.people || 'na'; });
+      api.presence().then(function (b) {
+        var here = b.people.filter(function (p) { return p.status === 'in' || p.status === 'pause' || p.status === 'remote'; });
+        var shown = here.slice(0, 16), more = here.length - shown.length, seen = {};
+        var segs = core.boardSegments(b.counts, b.total);
+        ui.mount(presEl, [
+          h('div', { 'class': 'tg-k__count' }, h('b', null, String(b.counts.in + b.counts.pause)), h('span', null, t('kiosk_of', { n: b.total }))),
+          h('div', { 'class': 'tg-board__bar tg-k__bar' }, segs.map(function (x) { return h('i', { 'class': 'tg-board__seg tg-pr--' + x.key, style: 'width:' + x.pct + '%' }); })),
+          h('ul', { 'class': 'tg-k__legend' }, ['in', 'pause', 'remote', 'absent'].map(function (k) { return h('li', { 'class': 'tg-pr--' + k }, h('i'), h('span', null, t('pr_st_' + k) + ' ' + (b.counts[k] || 0))); })),
+          here.length ? h('ul', { 'class': 'tg-k__names tg-k__chips' }, shown.map(function (p) { seen[p.key] = p.status; return chip(p, !!S.people && prev[p.key] !== p.status && p.status === 'in'); }).concat(more > 0 ? [h('li', { 'class': 'tg-k__more' }, t('kiosk_more', { n: more }))] : []))
+            : h('div', { 'class': 'tg-k__nobody' }, ui.illus('users'), h('span', null, t('kiosk_nobody')))]);
+        prev = seen; S.people = 'ok';
+      }, function () { if (!S.people) { ui.mount(presEl, h('div', { 'class': 'tg-k__nobody' }, ui.illus('users'), h('span', null, t('kiosk_presence_na')))); } S.people = S.people || 'na'; });
     }
 
     /* ---------- Wake-Lock ---------- */
@@ -100,7 +112,7 @@
     TG.app.watchOnline(function (on) { if (on) { loadCode(); } else { S.offline = true; offEl.removeAttribute('hidden'); } });
 
     tickClock(); root.setInterval(tickClock, 1000); root.setInterval(tickCd, 250);
-    loadCode(); loadPresence(); root.setInterval(loadPresence, 30000); wake();
+    loadCode(); loadPresence(); root.setInterval(loadPresence, 20000); wake();
   }
   TG.app.ready(boot);
 })(typeof self !== 'undefined' ? self : this);

@@ -148,9 +148,13 @@
       h('div', { 'class': 'tg-hero__actions' }, actionButtons()),
       h('div', { 'class': 'tg-hero__sub' }, M.btn(t('entry_new'), 'plus', function () { M.entryDialog(null).then(function (r) { if (r) { ui.toast(t('saved'), 'ok'); if (r.newViolations && r.newViolations.length) { ui.toast(r.newViolations.map(function (v) { return v.text; }).join(' '), 'warn', 7000); } ctx.reload(); } }); }, 'tg-btn--sm')),
       legend);
-    if (TG.home) { TG.home.intro(ctx, me, setup).forEach(function (n) { wrap.appendChild(n); }); }
+    // Einführung oben, solange noch etwas einzurichten ist; danach rückt sie ans Ende und der Tag steht vorn
+    var introNodes = TG.home ? TG.home.intro(ctx, me, setup) : [];
+    var chk = setup && setup.checklist, settled = me.deviceCount > 0 && !(chk && !chk.complete);
+    if (!settled) { introNodes.forEach(function (n) { wrap.appendChild(n); }); }
     wrap.appendChild(h('section', { 'class': 'tg-card tg-hero tg-hero--' + st().state }, ringBox, greet));
     wrap.appendChild(h('div', { 'class': 'tg-kpis' }, kNet, kSoll, kWeek, kBal));
+    wrap.appendChild(smartFixCard(ctx));
 
     // Timeline
     var nowMin = (function () { var c = F.clock(new Date().toISOString()); return core.parseClock(c) || 0; })();
@@ -167,9 +171,89 @@
     var viol = (me.week.violations || []);
     wrap.appendChild(M.card(t('violations_week'), M.violationList(viol), h('a', { 'class': 'tg-link', href: '#/week' }, t('nav_week'))));
 
+    if (settled) { introNodes.forEach(function (n) { wrap.appendChild(n); }); }
+
     ctx.every(1000, tick); tick();
     ctx.every(60000, function () { ctx.reloadMe().then(function () { tick(); M.renderNav(); }, function () { /* offline */ }); });
     return wrap;
+  }
+
+  /* ================= SMART FIX (0.3) ================= */
+  var SF_ICON = { forgot_out: 'clock', missing_break: 'pause', double_scan: 'swap', missing_day: 'calendar' };
+  function sfText(sg) {
+    var f = sg.facts || {};
+    if (sg.kind === 'forgot_out') { return t('sf_forgot_out_p', { start: f.startHM || '' }); }
+    if (sg.kind === 'missing_break') { return t('sf_missing_break_p', { net: F.hm(f.netMin || 0), pause: String(f.pauseMin || 0), need: String(f.requiredMin || 30) }); }
+    if (sg.kind === 'double_scan') { return t('sf_double_scan_p', { start: f.startHM || '', end: f.endHM || '' }); }
+    return t('sf_missing_day_p');
+  }
+  function sfFixText(sg) {
+    var x = sg.fix || {}, f = sg.facts || {};
+    var out = sg.mode === 'delete' ? t('sf_fix_delete') : sg.kind === 'forgot_out' ? t('sf_fix_end', { end: x.end, pause: String(x.pauseMin) })
+      : sg.kind === 'missing_break' ? t('sf_fix_pause', { pause: String(x.pauseMin) }) : t('sf_fix_add', { start: x.start, end: x.end, pause: String(x.pauseMin) });
+    return out + (f.usual ? ' · ' + t('sf_usual') : '');
+  }
+  function sfReason(sg) { return sg.kind === 'forgot_out' ? t('sf_reason_forgot') : sg.kind === 'missing_break' ? t('sf_reason_break') : t('sf_note_add'); }
+  function sfApply(sg) {
+    var r = core.fixRequest(sg, sfReason(sg));
+    if (!r) { return Promise.reject(new Error('fix')); }
+    if (r.op === 'updateEntry') { return api.updateEntry(r.id, r.body); }
+    if (r.op === 'deleteEntry') { return api.deleteEntry(r.id); }
+    if (r.op === 'addEntry') { return api.addEntry(r.body); }
+    return api.addCorrection(r.body);
+  }
+  function sfEntry(sg) {
+    return api.entries(sg.day, sg.day).then(function (res) { return TG.model.list(res, 'entries').filter(function (e) { return e.id === sg.entryId; })[0] || null; });
+  }
+  function sfAdjust(sg) {
+    var x = sg.fix || {};
+    if (sg.mode === 'add') { return M.entryDialog(null, { day: sg.day, start: x.start, end: x.end, pauseMin: x.pauseMin, note: t('sf_note_add') }); }
+    return sfEntry(sg).then(function (e) {
+      if (!e) { return null; }
+      if (sg.mode === 'edit') { return M.entryDialog(Object.assign({}, e, { pauseMin: x.pauseMin != null ? x.pauseMin : e.pauseMin })); }
+      return M.correctionDialog(Object.assign({}, e, { origEndHM: e.endHM || null, endHM: x.end || e.endHM, pauseMin: x.pauseMin != null ? x.pauseMin : e.pauseMin }), sfReason(sg));
+    });
+  }
+  function smartFixCard(ctx) {
+    var body = h('div', { 'class': 'tg-sf__body-wrap' }, h('div', { 'class': 'tg-skel' }, h('i'), h('i'), h('i')));
+    var countEl = h('span', { 'class': 'tg-sf__count', hidden: '' });
+    var card = h('section', { 'class': 'tg-card tg-section tg-sf' },
+      h('header', { 'class': 'tg-section__head' }, h('div', { 'class': 'tg-sf__head' }, h('span', { 'class': 'tg-sf__badge' }, ui.icon('spark', 20)), h('div', null, h('h2', null, t('sf_title'), countEl), h('p', { 'class': 'tg-hint' }, t('sf_sub'))))), body);
+    function done(li, msg) {
+      ui.toast(msg, 'ok'); ui.vibrate(20);
+      li.classList.add('is-fixed');
+      root.setTimeout(function () { ctx.reload(); }, 650);
+    }
+    function render(list) {
+      if (!list.length) {
+        card.classList.add('tg-sf--clean');
+        ui.mount(body, h('div', { 'class': 'tg-sf__clean' }, ui.illus('check'), h('div', null, h('b', null, t('sf_clean_t')), h('p', { 'class': 'tg-hint' }, t('sf_clean')))));
+        return;
+      }
+      countEl.textContent = String(list.length); countEl.removeAttribute('hidden');
+      ui.mount(body, h('ul', { 'class': 'tg-sf__list' }, list.map(function (sg, i) {
+        var li = h('li', { 'class': 'tg-sf__i tg-sf__i--' + sg.level, style: '--i:' + i });
+        var applyBtn = M.btn(sg.mode === 'correction' ? t('sf_apply_req') : t('sf_apply'), sg.mode === 'delete' ? 'trash' : 'spark', function () {
+          applyBtn.disabled = true;
+          var go = sg.mode === 'delete' ? ui.confirm(t('del_entry_t'), t('del_entry_p', { time: (sg.facts.startHM || '') + '–' + (sg.facts.endHM || '') }), t('delete'), t('cancel'), true) : Promise.resolve(true);
+          go.then(function (ok) {
+            if (!ok) { applyBtn.disabled = false; return; }
+            sfApply(sg).then(function () { done(li, sg.mode === 'correction' ? t('sf_done_req') : t('sf_done_edit')); }, function (e) { applyBtn.disabled = false; ui.toast(M.valMsg(e), 'err'); });
+          });
+        }, 'tg-btn--sm tg-btn--primary');
+        var adjBtn = sg.mode !== 'delete' ? M.btn(t('sf_adjust'), 'edit', function () { sfAdjust(sg).then(function (r) { if (r) { done(li, sg.mode === 'correction' ? t('sf_done_req') : t('sf_done_edit')); } }); }, 'tg-btn--sm') : null;
+        var absBtn = sg.kind === 'missing_day' ? h('a', { 'class': 'tg-btn tg-btn--sm', href: '#/absences' }, ui.icon('sun', 16), t('sf_absence')) : null;
+        ui.mount(li, [h('span', { 'class': 'tg-sf__ic', 'aria-hidden': 'true' }, ui.icon(SF_ICON[sg.kind] || 'warn', 20)),
+          h('div', { 'class': 'tg-sf__main' },
+            h('div', { 'class': 'tg-sf__t' }, h('b', null, t('sf_' + sg.kind + '_t')), h('span', { 'class': 'tg-muted' }, F.day(sg.day)), sg.mode === 'correction' ? M.pill(t('sf_needs_ok'), 'info') : null),
+            h('div', { 'class': 'tg-sf__p' }, sfText(sg)),
+            h('div', { 'class': 'tg-sf__fix' }, ui.icon('spark', 14), h('span', null, sfFixText(sg)))),
+          h('div', { 'class': 'tg-sf__act' }, applyBtn, adjBtn, absBtn)]);
+        return li;
+      })));
+    }
+    api.assistant().then(function (r) { if (ctx.isCurrent()) { render((r && r.suggestions) || []); } }, function () { if (card.parentNode) { card.parentNode.removeChild(card); } });
+    return card;
   }
 
   /* ================= WOCHE ================= */
@@ -256,11 +340,26 @@
       if (mo.byProject && mo.byProject.length) {
         wrap.appendChild(M.card(t('by_project'), h('div', { 'class': 'tg-chartbox' }, TG.charts.hBars(mo.byProject.map(function (p) { return { name: p.project || t('no_project'), value: p.netMin }; }), { W: 560 }))));
       }
+      var sc = core.surchargeList(mo.surcharges);
+      if (sc.length) { wrap.appendChild(surchargeCard(sc)); }
       wrap.appendChild(M.card(t('days_title'), table(DAY_HEADERS(), dayTableRows(mo.days, ctx), 'tg-table--days'), null, 'tg-section--table'));
       wrap.appendChild(M.card(t('violations_month'), M.violationList(mo.violations)));
       return wrap;
     });
   } };
+
+  /* Zuschlagsstunden § 3b EStG (0.3) */
+  var SC_ICON = { night25: 'moon', night40: 'moon', sunday: 'sun', holiday125: 'calendar', holiday150: 'calendar' };
+  function surchargeCard(list) {
+    var max = Math.max.apply(null, list.map(function (x) { return x.min; }).concat([1]));
+    return M.card(t('sc_title'), [h('ul', { 'class': 'tg-sc' }, list.map(function (x, i) {
+      return h('li', { 'class': 'tg-sc__i tg-sc__i--' + x.key, style: '--i:' + i },
+        h('span', { 'class': 'tg-sc__ic' }, ui.icon(SC_ICON[x.key], 18)),
+        h('span', { 'class': 'tg-sc__l' }, t('sc_' + x.key), h('small', null, t('sc_' + x.key + '_h'))),
+        h('b', { 'class': 'tg-sc__v' }, F.hm(x.min)),
+        h('span', { 'class': 'tg-sc__bar' }, h('i', { style: 'width:' + Math.max(4, Math.round(x.min / max * 100)) + '%' })));
+    })), h('p', { 'class': 'tg-hint' }, t('sc_hint'))], null, 'tg-sc-card');
+  }
 
   /* Monatsabschluss: Stundenzettel als PDF, Bestätigung durch die Person, Freigabe durch den Chef */
   var TS_TONE = { open: 'warn', confirmed: 'info', approved: 'ok' };
@@ -292,6 +391,13 @@
   }
 
   /* ================= ZEITKONTO ================= */
+  // Zeiger zwischen −40 h und +40 h, fährt beim Öffnen von der Mitte an seinen Platz
+  function balanceMeter(bal) {
+    var span = 2400, knob = h('i', { style: 'left:50%' });
+    root.setTimeout(function () { knob.style.left = (50 + core.clamp(bal / span, -1, 1) * 50) + '%'; }, 60);
+    return h('div', null, h('div', { 'class': 'tg-balance__meter', role: 'img', 'aria-label': F.sgn(bal) }, knob),
+      h('div', { 'class': 'tg-balance__scale', 'aria-hidden': 'true' }, h('span', null, '−40 h'), h('span', null, '0'), h('span', null, '+40 h')));
+  }
   views.account = { title: 'nav_account', render: function (ctx) {
     return api.account().then(function (a) {
       var wrap = h('div', { 'class': 'tg-grid' });
@@ -299,7 +405,8 @@
       ctx.setActions([M.btn(t('print'), 'print', function () { root.print(); }, 'tg-btn--sm')]);
       ctx.setPrint(h('div', { 'class': 'tg-printhead__in' }, h('b', null, t('nav_account'))));
       wrap.appendChild(h('section', { 'class': 'tg-card tg-balance tg-balance--' + (bal < 0 ? 'neg' : 'pos') },
-        h('div', { 'class': 'tg-balance__l' }, t('balance')), h('div', { 'class': 'tg-balance__v' }, F.sgn(bal)),
+        h('div', { 'class': 'tg-balance__l' }, t('balance')), ui.countUp(h('div', { 'class': 'tg-balance__v' }), bal, F.sgn, 1100),
+        balanceMeter(bal),
         h('div', { 'class': 'tg-muted' }, t('balance_asof', { date: a.asOf ? F.dayLong(a.asOf) : '–' }) + (a.since ? ' · ' + t('balance_since', { date: F.day(a.since) }) : '')),
         h('p', { 'class': 'tg-hint' }, t('balance_explain'))));
       var hist = a.history || [];

@@ -12,9 +12,11 @@ use OCA\TimeGuardian\Db\CorrectionMapper;
 use OCA\TimeGuardian\Db\EntryMapper;
 use OCA\TimeGuardian\Domain\Balance;
 use OCA\TimeGuardian\Domain\Dates;
+use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\Projects;
 use OCA\TimeGuardian\Domain\RemotePunch;
 use OCA\TimeGuardian\Domain\Report;
+use OCA\TimeGuardian\Domain\Surcharges;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -113,7 +115,12 @@ class ReportService {
 		$names = $this->projects->names();
 		$byProject = array_map(fn ($p) => $p + ['projectName' => $p['project'] === '' ? '' : ($names[$p['project']] ?? $p['project'])], Report::byProject($entries, $this->time->getTime()));
 		return ['ym' => $ym, 'from' => $r[0], 'to' => $r[1]] + Report::totals($days) + ['days' => $days, 'violations' => $viol, 'byProject' => $byProject,
-			'signoff' => $this->signoffs->view($uid, $ym)];
+			'signoff' => $this->signoffs->view($uid, $ym), 'surcharges' => $this->surcharges($uid, $entries, $r[0], $r[1])];
+	}
+
+	/** § 3b EStG surcharge minutes (night, Sunday, holiday) of closed entries */
+	public function surcharges(string $uid, array $entryRows, string $from, string $to): array {
+		return Surcharges::sum($entryRows, $this->config->tz(), Holidays::inRange($from, Dates::add($to, 1), $this->userConf->stateOf($uid)));
 	}
 
 	public function account(string $uid): array {

@@ -220,7 +220,7 @@ test('Standalone: Request-Token kommt aus #tg-root, kein Nextcloud-Core nötig',
   const app = fs.readFileSync(path.join(JS, 'tg-app.js'), 'utf8');
   assert.ok(app.includes(": base + '/sw.js'") && app.includes(": base + '/'"), 'Service-Worker-URL ohne OC.generateUrl');
 });
-test('Service-Worker: Cache-Version erhöht', () => { assert.ok(/tg-shell-v([6-9]|\d\d)/.test(fs.readFileSync(path.join(JS, 'tg-sw.js'), 'utf8'))); });
+test('Service-Worker: Cache-Version erhöht', () => { assert.ok(/tg-shell-v([7-9]|\d\d)/.test(fs.readFileSync(path.join(JS, 'tg-sw.js'), 'utf8'))); });
 
 /* ---- 0.2: die neuen Funktionen sind in der Oberfläche erreichbar (nicht nur in der API) ---- */
 test('0.2: Oberfläche nutzt Stundenzettel, Urlaubskonto, Stempeln ohne Kiosk und Projekte', () => {
@@ -240,6 +240,57 @@ test('0.2: Modell normalisiert Projekte aus Status und /api/me', () => {
   const st = m.status({ state: { state: 'working', project: 'P-1', location: 'home' }, projects: ['A'], requireProject: true, remote: { allowed: true } });
   assert.strictEqual(st.project, 'P-1'); assert.strictEqual(st.location, 'home'); assert.strictEqual(st.projects[0].code, 'A'); assert.strictEqual(st.requireProject, true); assert.deepStrictEqual(st.remote.locations, ['home', 'customer', 'trip']);
   assert.strictEqual(m.status({ state: 'done' }).projects, null);
+});
+
+/* ---- 0.3: Smart Fix, Live-Anwesenheit, Appell, Zuschläge, Design ---- */
+test('0.3: Smart Fix übersetzt Vorschläge in genau einen API-Aufruf', () => {
+  assert.deepStrictEqual(core.fixRequest({ mode: 'edit', entryId: 7, fix: { pauseMin: 30 } }), { op: 'updateEntry', id: 7, body: { pauseMin: 30 } });
+  assert.deepStrictEqual(core.fixRequest({ mode: 'delete', entryId: 9, fix: {} }), { op: 'deleteEntry', id: 9 });
+  assert.deepStrictEqual(core.fixRequest({ mode: 'add', day: '2026-11-25', fix: { start: '08:00', end: '16:30', pauseMin: 30 } }, 'SF'), { op: 'addEntry', body: { day: '2026-11-25', start: '08:00', end: '16:30', pauseMin: 30, note: 'SF' } });
+  assert.deepStrictEqual(core.fixRequest({ mode: 'correction', entryId: 4, fix: { end: '16:30', pauseMin: 30 } }, 'vergessen'), { op: 'addCorrection', body: { entryId: 4, reason: 'vergessen', end: '16:30', pauseMin: 30 } });
+  assert.strictEqual(core.fixRequest({ mode: 'correction', fix: {} }), null, 'ohne Buchung kein Antrag');
+  assert.strictEqual(core.fixRequest(null), null); assert.strictEqual(core.fixRequest({ mode: 'magic', entryId: 1 }), null);
+  assert.ok(core.fixRequest({ mode: 'correction', entryId: 1, fix: { pauseMin: 45 } }).body.reason.length >= 3, 'Antrag braucht eine Begründung');
+});
+test('0.3: Appell zählt nur Personen vor Ort', () => {
+  const ppl = [{ key: 'a', onSite: true }, { key: 'b', onSite: true }, { key: 'c', onSite: false }];
+  assert.deepStrictEqual(core.rollCallSummary(ppl, {}), { total: 2, safe: 0, missing: 2, done: false });
+  assert.deepStrictEqual(core.rollCallSummary(ppl, { a: true, c: true }), { total: 2, safe: 1, missing: 1, done: false });
+  assert.deepStrictEqual(core.rollCallSummary(ppl, { a: true, b: true }), { total: 2, safe: 2, missing: 0, done: true });
+  assert.strictEqual(core.rollCallSummary([], {}).done, false, 'leere Liste ist kein Erfolg');
+});
+test('0.3: Tafel-Segmente und Zuschlagsliste', () => {
+  const sg = core.boardSegments({ in: 4, pause: 1, remote: 0, absent: 2, done: 1, out: 2 }, 10);
+  assert.deepStrictEqual(sg.map((x) => x.key), ['in', 'pause', 'absent', 'done', 'out']); assert.strictEqual(sg[0].pct, 40);
+  assert.ok(Math.abs(sg.reduce((a, x) => a + x.pct, 0) - 100) < 0.5); assert.deepStrictEqual(core.boardSegments({}, 0), []);
+  assert.deepStrictEqual(core.surchargeList({ night25: 90, night40: 0, sunday: 30, holiday125: 0, holiday150: 0 }), [{ key: 'night25', min: 90 }, { key: 'sunday', min: 30 }]);
+  assert.deepStrictEqual(core.surchargeList(undefined), []);
+  assert.strictEqual(core.tween(0, 100, 0, 900), 0); assert.strictEqual(core.tween(0, 100, 900, 900), 100); assert.strictEqual(core.tween(0, -60, 2000, 900), -60); assert.ok(core.tween(0, 100, 450, 900) > 50, 'ease-out');
+});
+test('0.3: i18n-Familien Smart Fix, Tafel, Zuschläge, Lohnarten', () => {
+  const fam = { sf_: ['forgot_out_t', 'forgot_out_p', 'missing_break_t', 'missing_break_p', 'double_scan_t', 'double_scan_p', 'missing_day_t', 'missing_day_p'],
+    pr_st_: ['in', 'pause', 'remote', 'absent', 'done', 'out'], sc_: ['night25', 'night40', 'sunday', 'holiday125', 'holiday150', 'night25_h', 'night40_h', 'sunday_h', 'holiday125_h', 'holiday150_h'],
+    wage_: ['work', 'overtime', 'night25', 'night40', 'sunday', 'holiday125', 'holiday150', 'vacation', 'sick'] };
+  Object.keys(fam).forEach((p) => fam[p].forEach((x) => ['de', 'en', 'it'].forEach((l) => assert.ok(i18n.dict[l][p + x], l + ':' + p + x))));
+  core.BOARD_ORDER.forEach((k) => assert.ok(i18n.dict.de['pr_st_' + k], k)); core.SURCHARGE_KEYS.forEach((k) => assert.ok(i18n.dict.en['sc_' + k], k));
+  assert.ok(/§ 4 ArbZG/.test(i18n.dict.de.sf_missing_break_p)); assert.ok(/§ 3b EStG/.test(i18n.dict.en.sc_title));
+});
+test('0.3: Oberfläche nutzt die neuen Endpunkte und Bausteine', () => {
+  const src = (f) => fs.readFileSync(path.join(JS, f), 'utf8');
+  const apiSrc = src('tg-api.js'), time = src('tg-views-time.js'), people = src('tg-views-people.js'), kiosk = src('tg-kiosk.js'), misc = src('tg-views-misc.js'), ui = src('tg-ui.js'), main = src('tg-main.js');
+  ["'/api/assistant'", "'/api/presence'"].forEach((k) => assert.ok(apiSrc.includes(k), k));
+  ['api.assistant()', 'core.fixRequest(', 'smartFixCard(ctx)', 'surchargeCard(', 'ui.countUp(', 'balanceMeter('].forEach((k) => assert.ok(time.includes(k), 'Zeit: ' + k));
+  ['api.presence()', 'rollCall(', "teamExportUrl(ym, 'datev')", 'payrollNo:', 'core.rollCallSummary('].forEach((k) => assert.ok(people.includes(k), 'Team: ' + k));
+  ['api.presence()', 'tg-kchip', 'is-new'].forEach((k) => assert.ok(kiosk.includes(k), 'Kiosk: ' + k)); assert.ok(!kiosk.includes('api.teamOverview('), 'Kiosk braucht keine Chef-Übersicht mehr');
+  ['kioskBoard:', 'wageTypes:'].forEach((k) => assert.ok(misc.includes(k), 'Konfiguration: ' + k));
+  ['function illus', 'function countUp', 'prefers-reduced-motion'].forEach((k) => assert.ok(ui.includes(k), 'ui: ' + k)); assert.ok(main.includes('ui.illus('), 'leere Zustände mit Illustration');
+});
+test('0.3: Design-Schicht: Bewegung abschaltbar, Hell/Dunkel über Variablen, keine festen Farben für Status', () => {
+  const css = ['tg-common.css', 'tg-main.css', 'tg-kiosk.css'].map((f) => fs.readFileSync(path.join(__dirname, '../../css', f), 'utf8')).join('\n');
+  assert.ok((css.match(/prefers-reduced-motion: reduce/g) || []).length >= 4, 'reduced motion in jeder Datei');
+  assert.ok(/--color-element-success/.test(css) && /--color-success-text/.test(css), 'Nextcloud-32-Statusfarben');
+  ['.tg-sf__i', '.tg-board__bar', '.tg-chipp', '.tg-rc__p', '.tg-sc__bar', '.tg-kchip', '.tg-illus', '.tg-skel'].forEach((k) => assert.ok(css.includes(k), k));
+  assert.ok(/html\.tg-rc-open body > \*:not\(\.tg-rc\)/.test(css), 'Appell druckt nur die Liste');
 });
 
 console.log((n - failed) + '/' + n + ' Tests bestanden');

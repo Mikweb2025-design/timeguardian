@@ -140,7 +140,8 @@
   };
   var ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/Rome', 'Europe/Paris', 'Europe/Amsterdam', 'Europe/Brussels', 'Europe/Luxembourg', 'Europe/Copenhagen', 'Europe/Prague', 'Europe/Warsaw', 'Europe/London', 'UTC'];
   var FIELD_LABEL = { state: 'cfg_state', timezone: 'cfg_tz', defaultWeeklyMin: 'cfg_weekly', defaultDaysMask: 'cfg_days', retentionDays: 'cfg_retention', requireProject: 'cfg_proj_req', remotePunch: 'cfg_remote', vacationDays: 'cfg_vac_days', vacationExpiry: 'cfg_vac_exp', deckStackId: 'cfg_deck_stack', talkRoomToken: 'cfg_talk_room', webhookUrl: 'cfg_hook_url', webhookSecret: 'cfg_hook_secret',
-    'integrations.calendar': 'cfg_cal', 'integrations.absenceCalendar': 'cfg_abscal', 'integrations.deck': 'cfg_deck', 'integrations.talk': 'cfg_talk', 'integrations.notifications': 'cfg_int_notif', selfApproval: 'cfg_self', liveWarnings: 'cfg_live' };
+    'integrations.calendar': 'cfg_cal', 'integrations.absenceCalendar': 'cfg_abscal', 'integrations.deck': 'cfg_deck', 'integrations.talk': 'cfg_talk', 'integrations.notifications': 'cfg_int_notif', selfApproval: 'cfg_self', liveWarnings: 'cfg_live', kioskBoard: 'cfg_board', wageTypes: 'cfg_wage_t' };
+  var WAGE_KEYS = ['work', 'overtime', 'night25', 'night40', 'sunday', 'holiday125', 'holiday150', 'vacation', 'sick'];
 
   function switchRow(label, desc, checked) {
     var cb = h('input', { type: 'checkbox', checked: !!checked });
@@ -234,6 +235,18 @@
       var expIn = h('input', { type: 'text', maxlength: '5', value: c.vacationExpiry || '', placeholder: '03-31', 'class': 'tg-input tg-input--mono', name: 'vacationExpiry', autocomplete: 'off' });
       wrap.appendChild(cfgSection('sun', t('cfg_vac_t'), t('cfg_vac_p'), [h('div', { 'class': 'tg-row2' }, ui.field(t('cfg_vac_days'), vacIn, t('cfg_vac_days_h')), ui.field(t('cfg_vac_exp'), expIn, t('cfg_vac_exp_h')))]));
 
+      // 6d Anwesenheitstafel am Kiosk (0.3)
+      var board = switchRow(t('cfg_board'), t('cfg_board_h'), c.kioskBoard);
+      wrap.appendChild(cfgSection('users', t('cfg_board_t'), t('cfg_board_p'), [board.el]));
+
+      // 6e Lohnarten für den DATEV-Export (0.3)
+      var wt = c.wageTypes || {}, wageIns = {};
+      var wageGrid = h('div', { 'class': 'tg-wagegrid' }, WAGE_KEYS.map(function (k) {
+        wageIns[k] = h('input', { type: 'text', inputmode: 'numeric', maxlength: '6', pattern: '[0-9]*', value: wt[k] || '', 'class': 'tg-input tg-input--mono', name: 'wage_' + k, autocomplete: 'off' });
+        return ui.field(t('wage_' + k), wageIns[k]);
+      }));
+      wrap.appendChild(cfgSection('euro', t('cfg_wage_t'), t('cfg_wage_p'), [wageGrid, h('p', { 'class': 'tg-hint' }, t('cfg_wage_h'))]));
+
       // 7 Integrationen
       var cal = switchRow(t('cfg_cal'), t('cfg_cal_h'), c.integrations.calendar);
       var abscal = switchRow(t('cfg_abscal'), t('cfg_abscal_h'), c.integrations.absenceCalendar);
@@ -275,8 +288,10 @@
           state: stateSel.value, timezone: tzIn.value.trim(), defaultWeeklyMin: Math.round(hours * 60), defaultDaysMask: mask, retentionDays: parseInt(keepIn.value, 10) || 0,
           requireProject: reqProj.input.checked, remotePunch: remote.input.checked, vacationDays: parseInt(vacIn.value, 10), vacationExpiry: expIn.value.trim(), selfApproval: self.input.checked, liveWarnings: live.input.checked,
           integrations: { notifications: notif.input.checked, calendar: cal.input.checked, absenceCalendar: abscal.input.checked, deck: deck.input.checked, talk: talk.input.checked },
-          deckStackId: stackIn.value.trim() === '' ? null : parseInt(stackIn.value, 10), talkRoomToken: roomIn.value.trim(), webhookUrl: hookIn.value.trim()
+          deckStackId: stackIn.value.trim() === '' ? null : parseInt(stackIn.value, 10), talkRoomToken: roomIn.value.trim(), webhookUrl: hookIn.value.trim(),
+          kioskBoard: board.input.checked, wageTypes: {}
         };
+        WAGE_KEYS.forEach(function (k) { var v = wageIns[k].value.trim(); if (v !== '') { body.wageTypes[k] = v; } });
         if (secretIn.value !== '') { body.webhookSecret = secretIn.value; }
         saveBtn.disabled = true;
         api.saveConfig(body).then(function () { ui.toast(t('cfg_saved'), 'ok'); ctx.reload(); }, function (err) {

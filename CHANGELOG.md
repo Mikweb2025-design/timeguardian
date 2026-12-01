@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-01
+
+* **Presence board and emergency roll call.** Live view of who is in, on a break, working remotely, absent or gone, with the time since the last punch. The roll call lists the people physically on site right now (one tap, printable). Managers see names and details; a kiosk account only sees names and a neutral "absent".
+* **Surcharges and payroll export.** Night, Sunday and holiday hours according to § 3b EStG (25 %, 40 %, 50 %, 125 %, 150 %), computed per entry with the break taken off proportionally. A DATEV-style payroll export (personnel number, wage type, hours, days, month) with configurable wage types.
+* **Smart Fix.** TimeGuardian finds the usual mistakes in your own bookings and proposes the concrete repair: a forgotten clock-out (usual end time of that weekday, capped at 10 h net with the break § 4 requires), a missing break, a double scan shorter than three minutes, a working day without any booking. Every fix goes through the normal audited correction or entry API.
+* API documentation for the presences, surcharges, payroll export and Smart Fix endpoints; translations de/en/it.
+
 ## [0.2.1] - 2026-11-29
 
 The 0.2.0 features are now usable in the interface (0.2.0 shipped them in the API only):

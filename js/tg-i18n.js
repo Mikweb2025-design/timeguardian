@@ -941,6 +941,83 @@
   };
   ['de', 'en', 'it'].forEach(function (l) { Object.keys(X[l]).forEach(function (k) { D[l][k] = X[l][k]; }); });
 
+  /* ======================= 0.3: Smart Fix, Live-Anwesenheit, Appell, Zuschläge, DATEV ======================= */
+  var X3 = {
+    de: {
+      sf_title: 'Smart Fix', sf_sub: 'Findet vergessene Stempel, fehlende Pausen und Lücken – und repariert sie mit einem Klick, passend zum Arbeitszeitgesetz.',
+      sf_clean_t: 'Alles sauber', sf_clean: 'Keine vergessenen Stempel, fehlenden Pausen oder Lücken in den letzten Wochen.',
+      sf_forgot_out_t: 'Ausstempeln vergessen', sf_forgot_out_p: 'Eingestempelt um {start} Uhr, aber nie ausgestempelt.',
+      sf_missing_break_t: 'Pause fehlt', sf_missing_break_p: '{net} gearbeitet, aber nur {pause} min Pause – nötig sind {need} min (§ 4 ArbZG).',
+      sf_double_scan_t: 'Doppelt gescannt', sf_double_scan_p: 'Die Buchung {start}–{end} dauert nur Sekunden.',
+      sf_missing_day_t: 'Arbeitstag ohne Buchung', sf_missing_day_p: 'Weder eine Buchung noch eine Abwesenheit ist eingetragen.',
+      sf_fix_end: 'Ende {end} Uhr, Pause {pause} min', sf_fix_pause: 'Pause auf {pause} min setzen', sf_fix_delete: 'Buchung löschen', sf_fix_add: 'Buchen {start}–{end} Uhr, Pause {pause} min', sf_usual: 'deine übliche Zeit',
+      sf_apply: 'Übernehmen', sf_apply_req: 'Als Antrag senden', sf_adjust: 'Anpassen', sf_absence: 'Abwesenheit', sf_needs_ok: 'braucht Freigabe',
+      sf_done_edit: 'Repariert.', sf_done_req: 'Korrekturantrag gesendet.', sf_reason_forgot: 'Smart Fix: Ausstempeln vergessen, übliche Endzeit eingesetzt.', sf_reason_break: 'Smart Fix: gesetzliche Pause nachgetragen.', sf_note_add: 'Smart Fix: nachgetragen',
+      pr_title: 'Live-Anwesenheit', pr_st_in: 'Im Haus', pr_st_pause: 'Pause', pr_st_remote: 'Mobil', pr_st_absent: 'Abwesend', pr_st_done: 'Gegangen', pr_st_out: 'Nicht da', pr_since: 'seit {time}',
+      pr_onsite_l: 'vor Ort von {n}', pr_empty: 'Noch niemand im Team.', pr_rollcall: 'Appell', pr_rc_t: 'Appell: Wer ist im Gebäude?',
+      pr_rc_p: 'Diese Personen sind laut Stempeluhr vor Ort. Tippe jede an, die am Sammelplatz ist.', pr_rc_asof: 'Stand {time} Uhr.', pr_rc_count: '{safe} von {total} in Sicherheit', pr_rc_missing: 'Es fehlen noch {n}.', pr_rc_all: 'Alle in Sicherheit.',
+      pr_rc_none: 'Laut Stempeluhr ist gerade niemand vor Ort.', pr_rc_reset: 'Zurücksetzen', pr_rc_print: 'Liste drucken',
+      kiosk_presence_na: 'Die Live-Tafel ist aus. Ein Chef kann sie in der Konfiguration einschalten.',
+      sc_title: 'Zuschlagsstunden (§ 3b EStG)', sc_hint: 'Steuerfreie Zuschläge für Nacht-, Sonntags- und Feiertagsarbeit; die Pause wird anteilig abgezogen. Für die Lohnabrechnung im DATEV-Export.',
+      sc_night25: 'Nacht 25 %', sc_night25_h: '20–6 Uhr', sc_night40: 'Nacht 40 %', sc_night40_h: '0–4 Uhr, Beginn vor Mitternacht', sc_sunday: 'Sonntag 50 %', sc_sunday_h: 'Sonntag 0–24 Uhr',
+      sc_holiday125: 'Feiertag 125 %', sc_holiday125_h: 'Feiertage, Silvester ab 14 Uhr', sc_holiday150: 'Feiertag 150 %', sc_holiday150_h: 'Heiligabend ab 14 Uhr, Weihnachten, 1. Mai',
+      csv_datev: 'DATEV-Export', csv_datev_h: 'Lohnarten je Person: Stunden, Mehrarbeit, Zuschläge, Urlaub, Krankheit',
+      cfg_board_t: 'Live-Tafel am Kiosk', cfg_board_p: 'Am Eingangs-Tablet zeigt die Tafel, wer im Haus, in Pause oder mobil ist – ohne Gründe von Abwesenheiten.', cfg_board: 'Namen auf dem Kiosk zeigen', cfg_board_h: 'Aus: Nur angemeldete Chefs sehen am Kiosk Namen. Vorher mit Betriebsrat bzw. Team klären.',
+      cfg_wage_t: 'Lohnarten für den DATEV-Export', cfg_wage_p: 'Nummern der Lohnarten aus deiner Lohnbuchhaltung. Der Export enthält je Person eine Zeile pro Lohnart.', cfg_wage_h: 'Nur Ziffern, 1 bis 6 Stellen. Leer lassen: Standardnummer.',
+      wage_work: 'Arbeitszeit', wage_overtime: 'Mehrarbeit', wage_night25: 'Nacht 25 %', wage_night40: 'Nacht 40 %', wage_sunday: 'Sonntag 50 %', wage_holiday125: 'Feiertag 125 %', wage_holiday150: 'Feiertag 150 %', wage_vacation: 'Urlaub (Tage)', wage_sick: 'Krankheit (Tage)',
+      person_payroll: 'Personalnummer', person_payroll_h: 'Für den DATEV-Export. Leer: die Nextcloud-Kennung wird verwendet.'
+    },
+    en: {
+      sf_title: 'Smart Fix', sf_sub: 'Finds forgotten punches, missing breaks and gaps – and repairs them in one click, in line with the German Working Hours Act.',
+      sf_clean_t: 'All clean', sf_clean: 'No forgotten punches, missing breaks or gaps in the last weeks.',
+      sf_forgot_out_t: 'Forgot to clock out', sf_forgot_out_p: 'Clocked in at {start}, never clocked out.',
+      sf_missing_break_t: 'Break missing', sf_missing_break_p: '{net} worked with only {pause} min of break – {need} min are required (§ 4 ArbZG).',
+      sf_double_scan_t: 'Scanned twice', sf_double_scan_p: 'The booking {start}–{end} lasts only seconds.',
+      sf_missing_day_t: 'Working day without bookings', sf_missing_day_p: 'Neither a booking nor an absence is recorded.',
+      sf_fix_end: 'End {end}, break {pause} min', sf_fix_pause: 'Set the break to {pause} min', sf_fix_delete: 'Delete the booking', sf_fix_add: 'Book {start}–{end}, break {pause} min', sf_usual: 'your usual time',
+      sf_apply: 'Apply', sf_apply_req: 'Send as request', sf_adjust: 'Adjust', sf_absence: 'Absence', sf_needs_ok: 'needs approval',
+      sf_done_edit: 'Fixed.', sf_done_req: 'Correction request sent.', sf_reason_forgot: 'Smart Fix: forgot to clock out, usual end time filled in.', sf_reason_break: 'Smart Fix: statutory break added.', sf_note_add: 'Smart Fix: added later',
+      pr_title: 'Live presence', pr_st_in: 'On site', pr_st_pause: 'Break', pr_st_remote: 'Remote', pr_st_absent: 'Absent', pr_st_done: 'Gone', pr_st_out: 'Not in', pr_since: 'since {time}',
+      pr_onsite_l: 'on site of {n}', pr_empty: 'Nobody in the team yet.', pr_rollcall: 'Roll call', pr_rc_t: 'Roll call: who is in the building?',
+      pr_rc_p: 'These people are on site according to the time clock. Tap everyone who has reached the assembly point.', pr_rc_asof: 'As of {time}.', pr_rc_count: '{safe} of {total} safe', pr_rc_missing: '{n} still missing.', pr_rc_all: 'Everyone is safe.',
+      pr_rc_none: 'According to the time clock nobody is on site right now.', pr_rc_reset: 'Reset', pr_rc_print: 'Print list',
+      kiosk_presence_na: 'The live board is off. A manager can switch it on in the configuration.',
+      sc_title: 'Surcharge hours (§ 3b EStG)', sc_hint: 'Tax-free surcharges for night, Sunday and holiday work; the break is deducted proportionally. For payroll in the DATEV export.',
+      sc_night25: 'Night 25 %', sc_night25_h: '8 pm – 6 am', sc_night40: 'Night 40 %', sc_night40_h: 'midnight – 4 am, started before midnight', sc_sunday: 'Sunday 50 %', sc_sunday_h: 'Sunday, all day',
+      sc_holiday125: 'Holiday 125 %', sc_holiday125_h: 'public holidays, 31 Dec from 2 pm', sc_holiday150: 'Holiday 150 %', sc_holiday150_h: '24 Dec from 2 pm, Christmas, 1 May',
+      csv_datev: 'DATEV export', csv_datev_h: 'Wage types per person: hours, overtime, surcharges, vacation, sick leave',
+      cfg_board_t: 'Live board on the kiosk', cfg_board_p: 'The entrance tablet shows who is on site, on a break or remote – never the reason for an absence.', cfg_board: 'Show names on the kiosk', cfg_board_h: 'Off: only signed-in managers see names on the kiosk. Agree with the works council or the team first.',
+      cfg_wage_t: 'Wage types for the DATEV export', cfg_wage_p: 'Wage type numbers from your payroll. The export has one row per person and wage type.', cfg_wage_h: 'Digits only, 1 to 6. Leave empty for the default number.',
+      wage_work: 'Working time', wage_overtime: 'Overtime', wage_night25: 'Night 25 %', wage_night40: 'Night 40 %', wage_sunday: 'Sunday 50 %', wage_holiday125: 'Holiday 125 %', wage_holiday150: 'Holiday 150 %', wage_vacation: 'Vacation (days)', wage_sick: 'Sick leave (days)',
+      person_payroll: 'Personnel number', person_payroll_h: 'For the DATEV export. Empty: the Nextcloud user id is used.'
+    },
+    it: {
+      sf_title: 'Smart Fix', sf_sub: 'Trova timbrature dimenticate, pause mancanti e buchi – e li ripara con un clic, nel rispetto della legge tedesca sull’orario di lavoro.',
+      sf_clean_t: 'Tutto in ordine', sf_clean: 'Nessuna timbratura dimenticata, pausa mancante o buco nelle ultime settimane.',
+      sf_forgot_out_t: 'Uscita non timbrata', sf_forgot_out_p: 'Entrata alle {start}, uscita mai timbrata.',
+      sf_missing_break_t: 'Pausa mancante', sf_missing_break_p: '{net} lavorate con solo {pause} min di pausa – ne servono {need} min (§ 4 ArbZG).',
+      sf_double_scan_t: 'Scansione doppia', sf_double_scan_p: 'La registrazione {start}–{end} dura pochi secondi.',
+      sf_missing_day_t: 'Giorno lavorativo senza registrazioni', sf_missing_day_p: 'Non è registrata né una timbratura né un’assenza.',
+      sf_fix_end: 'Fine {end}, pausa {pause} min', sf_fix_pause: 'Imposta la pausa a {pause} min', sf_fix_delete: 'Elimina la registrazione', sf_fix_add: 'Registra {start}–{end}, pausa {pause} min', sf_usual: 'il tuo orario abituale',
+      sf_apply: 'Applica', sf_apply_req: 'Invia come richiesta', sf_adjust: 'Modifica', sf_absence: 'Assenza', sf_needs_ok: 'serve approvazione',
+      sf_done_edit: 'Riparato.', sf_done_req: 'Richiesta di correzione inviata.', sf_reason_forgot: 'Smart Fix: uscita dimenticata, inserito l’orario di fine abituale.', sf_reason_break: 'Smart Fix: aggiunta la pausa di legge.', sf_note_add: 'Smart Fix: inserito dopo',
+      pr_title: 'Presenze live', pr_st_in: 'In sede', pr_st_pause: 'Pausa', pr_st_remote: 'Fuori sede', pr_st_absent: 'Assente', pr_st_done: 'Uscito', pr_st_out: 'Non presente', pr_since: 'dalle {time}',
+      pr_onsite_l: 'in sede su {n}', pr_empty: 'Ancora nessuno nel team.', pr_rollcall: 'Appello', pr_rc_t: 'Appello: chi è nell’edificio?',
+      pr_rc_p: 'Secondo l’orologio marcatempo queste persone sono in sede. Tocca chi è arrivato al punto di raccolta.', pr_rc_asof: 'Aggiornato alle {time}.', pr_rc_count: '{safe} su {total} al sicuro', pr_rc_missing: 'Ne mancano ancora {n}.', pr_rc_all: 'Tutti al sicuro.',
+      pr_rc_none: 'Secondo l’orologio marcatempo nessuno è in sede.', pr_rc_reset: 'Azzera', pr_rc_print: 'Stampa elenco',
+      kiosk_presence_na: 'Il tabellone live è spento. Un responsabile può attivarlo nella configurazione.',
+      sc_title: 'Ore con maggiorazione (§ 3b EStG)', sc_hint: 'Maggiorazioni esentasse per lavoro notturno, domenicale e festivo; la pausa è detratta in proporzione. Per le paghe nell’export DATEV.',
+      sc_night25: 'Notte 25 %', sc_night25_h: '20–6', sc_night40: 'Notte 40 %', sc_night40_h: '0–4, iniziato prima di mezzanotte', sc_sunday: 'Domenica 50 %', sc_sunday_h: 'domenica tutto il giorno',
+      sc_holiday125: 'Festivo 125 %', sc_holiday125_h: 'festivi, 31.12 dalle 14', sc_holiday150: 'Festivo 150 %', sc_holiday150_h: '24.12 dalle 14, Natale, 1° maggio',
+      csv_datev: 'Export DATEV', csv_datev_h: 'Voci paga per persona: ore, straordinari, maggiorazioni, ferie, malattia',
+      cfg_board_t: 'Tabellone live sul chiosco', cfg_board_p: 'Il tablet all’ingresso mostra chi è in sede, in pausa o fuori sede – mai il motivo di un’assenza.', cfg_board: 'Mostra i nomi sul chiosco', cfg_board_h: 'Spento: solo i responsabili autenticati vedono i nomi sul chiosco. Concordalo prima con il consiglio aziendale o il team.',
+      cfg_wage_t: 'Voci paga per l’export DATEV', cfg_wage_p: 'Numeri delle voci paga della tua contabilità. L’export ha una riga per persona e voce.', cfg_wage_h: 'Solo cifre, da 1 a 6. Vuoto: numero predefinito.',
+      wage_work: 'Orario di lavoro', wage_overtime: 'Straordinari', wage_night25: 'Notte 25 %', wage_night40: 'Notte 40 %', wage_sunday: 'Domenica 50 %', wage_holiday125: 'Festivo 125 %', wage_holiday150: 'Festivo 150 %', wage_vacation: 'Ferie (giorni)', wage_sick: 'Malattia (giorni)',
+      person_payroll: 'Matricola', person_payroll_h: 'Per l’export DATEV. Vuoto: si usa l’ID utente di Nextcloud.'
+    }
+  };
+  ['de', 'en', 'it'].forEach(function (l) { Object.keys(X3[l]).forEach(function (k) { D[l][k] = X3[l][k]; }); });
+
   function has(l) { return LANGS.indexOf(l) >= 0; }
   function lang() { return current; }
   function store(op, v) {

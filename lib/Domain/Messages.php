@@ -90,7 +90,7 @@ final class Messages {
 			'location' => 'Bitte den Arbeitsort wählen (Homeoffice, Kunde, Dienstreise).', 'project_same' => 'Das ist schon das aktuelle Projekt.',
 			'code' => 'Projektnummer ungültig (1 bis 32 Zeichen, Buchstaben, Ziffern, . _ - /).', 'code_taken' => 'Diese Projektnummer gibt es schon.', 'name' => 'Name fehlt.',
 			'vacDays' => 'Urlaubstage ungültig (0 bis 100).', 'entryDay' => 'Eintrittsdatum ungültig.', 'exitDay' => 'Austrittsdatum ungültig.', 'carry' => 'Übertrag ungültig.', 'year' => 'Jahr ungültig.',
-			'vacationDays' => 'Urlaubstage ungültig (0 bis 100).', 'vacationExpiry' => 'Verfallsdatum ungültig (MM-TT).', 'ym' => 'Monat ungültig.', 'state' => 'Bundesland ungültig.', 'remoteOk' => 'Wert ungültig.',
+			'vacationDays' => 'Urlaubstage ungültig (0 bis 100).', 'vacationExpiry' => 'Verfallsdatum ungültig (MM-TT).', 'ym' => 'Monat ungültig.', 'state' => 'Bundesland ungültig.', 'remoteOk' => 'Wert ungültig.', 'payrollNo' => 'Personalnummer ungültig (bis 20 Zeichen: Buchstaben, Ziffern, . / -).', 'wageTypes' => 'Lohnart ungültig (1 bis 6 Ziffern).',
 		],
 		'en' => [
 			'unauthorized' => 'Not signed in.',
@@ -126,7 +126,7 @@ final class Messages {
 			'location' => 'Please choose the place of work (home office, customer, business trip).', 'project_same' => 'That is already the current project.',
 			'code' => 'Invalid project code (1 to 32 characters, letters, digits, . _ - /).', 'code_taken' => 'This project code already exists.', 'name' => 'Name missing.',
 			'vacDays' => 'Invalid vacation days (0 to 100).', 'entryDay' => 'Invalid start date.', 'exitDay' => 'Invalid leaving date.', 'carry' => 'Invalid carry-over.', 'year' => 'Invalid year.',
-			'vacationDays' => 'Invalid vacation days (0 to 100).', 'vacationExpiry' => 'Invalid expiry date (MM-DD).', 'ym' => 'Invalid month.', 'state' => 'Invalid federal state.', 'remoteOk' => 'Invalid value.',
+			'vacationDays' => 'Invalid vacation days (0 to 100).', 'vacationExpiry' => 'Invalid expiry date (MM-DD).', 'ym' => 'Invalid month.', 'state' => 'Invalid federal state.', 'remoteOk' => 'Invalid value.', 'payrollNo' => 'Invalid personnel number (up to 20 characters: letters, digits, . / -).', 'wageTypes' => 'Invalid wage type (1 to 6 digits).',
 		],
 		'it' => [
 			'unauthorized' => 'Non autenticato.',
@@ -162,7 +162,7 @@ final class Messages {
 			'location' => 'Scegli il luogo di lavoro (smart working, cliente, trasferta).', 'project_same' => 'È già il progetto attuale.',
 			'code' => 'Codice progetto non valido (da 1 a 32 caratteri, lettere, cifre, . _ - /).', 'code_taken' => 'Questo codice progetto esiste già.', 'name' => 'Nome mancante.',
 			'vacDays' => 'Giorni di ferie non validi (da 0 a 100).', 'entryDay' => 'Data di assunzione non valida.', 'exitDay' => 'Data di uscita non valida.', 'carry' => 'Riporto non valido.', 'year' => 'Anno non valido.',
-			'vacationDays' => 'Giorni di ferie non validi (da 0 a 100).', 'vacationExpiry' => 'Data di scadenza non valida (MM-GG).', 'ym' => 'Mese non valido.', 'state' => 'Land non valido.', 'remoteOk' => 'Valore non valido.',
+			'vacationDays' => 'Giorni di ferie non validi (da 0 a 100).', 'vacationExpiry' => 'Data di scadenza non valida (MM-GG).', 'ym' => 'Mese non valido.', 'state' => 'Land non valido.', 'remoteOk' => 'Valore non valido.', 'payrollNo' => 'Matricola non valida (fino a 20 caratteri: lettere, cifre, . / -).', 'wageTypes' => 'Voce paga non valida (da 1 a 6 cifre).',
 		],
 	];
 
