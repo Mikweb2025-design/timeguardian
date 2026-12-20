@@ -27,6 +27,7 @@
         netWeek: num(pick(raw, ['weekNetMin'], 0)),
         weekTarget: num(raw.targetMin) || null,
         limitMin: num(raw.limitMin) || 2880,
+        feierabend: raw.feierabend && typeof raw.feierabend === 'object' ? raw.feierabend : null,
         mode: raw.mode || null,
         name: raw.name || null,
         project: obj.project || raw.project || null,

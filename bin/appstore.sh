@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP=timeguardian
-REPO="Mikweb2025-design/timeguardian"
+REPO="$(git -C "$(dirname "$0")/.." remote get-url origin | sed -e "s#.*github.com[:/]##" -e "s#\.git$##")"
 API="https://apps.nextcloud.com/api/v1"
 CERT="$HOME/.nextcloud/certificates/$APP.crt"
 KEY="$HOME/.nextcloud/certificates/$APP.key"

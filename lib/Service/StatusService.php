@@ -9,7 +9,9 @@ namespace OCA\TimeGuardian\Service;
 
 use OCA\TimeGuardian\Db\EntryMapper;
 use OCA\TimeGuardian\Db\StampMapper;
+use OCA\TimeGuardian\Domain\Balance;
 use OCA\TimeGuardian\Domain\Dates;
+use OCA\TimeGuardian\Domain\Feierabend;
 use OCA\TimeGuardian\Domain\PunchMachine;
 use OCA\TimeGuardian\Domain\RemotePunch;
 use OCA\TimeGuardian\Domain\Report;
@@ -106,7 +108,25 @@ class StatusService {
 			}
 		}
 		$conf = $this->userConf->get($uid);
+		$segments = [];
+		foreach ($rows as $e) {
+			if ($e->getDay() !== $today) {
+				continue;
+			}
+			$endTs = $e->getEndTs();
+			$segments[] = [
+				'startMin' => Tz::offsetMin((int)$e->getStartTs(), $today, $tz),
+				'endMin' => $endTs === null ? null : Tz::offsetMin((int)$endTs, $today, $tz),
+				'pauseMin' => (int)$e->getPauseMin(),
+			];
+		}
+		$nowMin = Tz::offsetMin($now, $today, $tz);
+		$pauseSinceMin = $state['pauseSince'] === null ? null : Tz::offsetMin((int)Dates::parseIso($state['pauseSince']), $today, $tz);
+		$dayTarget = Balance::target($today, (int)$conf['weeklyMin'], (int)$conf['daysMask'], []);
+		$feierabend = Feierabend::calculate($segments, $nowMin, $dayTarget, (string)$state['state'], $pauseSinceMin);
+		$feierabend['nowMin'] = $nowMin;
 		return [
+			'feierabend' => $feierabend,
 			'name' => $this->access->displayName($uid),
 			'mode' => $conf['mode'],
 			'state' => $state['state'],

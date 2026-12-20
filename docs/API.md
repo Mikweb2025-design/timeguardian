@@ -271,8 +271,16 @@ Since 0.2:
 { "name": "Anna Weber", "mode": "simple", "state": "working", "since": "2026-11-17T07:02:00Z",
   "pauseSince": null, "netMinToday": 212, "weekNetMin": 1240, "targetMin": 2400, "limitMin": 2880,
   "project": "P-100", "location": null, "projects": [{ "id": 3, "code": "P-100", "name": "Neubau", "active": true }],
-  "requireProject": false, "remote": { "allowed": true, "locations": ["home", "customer", "trip"] } }
+  "requireProject": false, "remote": { "allowed": true, "locations": ["home", "customer", "trip"] },
+  "feierabend": { "status": "live", "state": "working", "netMin": 212, "pauseMin": 0, "targetMin": 480, "nowMin": 662,
+    "breakNeededNowMin": 0, "breakNeededContractMin": 30, "earliestMin": 662, "contractMin": 972,
+    "progressPct": 44, "warnings": ["break_soon"] } }
 ```
+
+`feierabend` is the clock-out calculator (`Domain/Feierabend`): minutes of the local day for the earliest lawful clock-out
+(`earliestMin`, null when already over the 10 h limit) and for reaching the daily target (`contractMin`), the break still needed
+(§ 4 ArbZG) and warning keys (`break_due`, `break_soon`, `break_too_short`, `day10_near`, `day10_over`, `target_reached`,
+`target_over_limit`). `status` is `nodata` (nothing today), `live` or `final`.
 
 ## Pairing
 

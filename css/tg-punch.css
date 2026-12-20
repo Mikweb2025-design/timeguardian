@@ -51,3 +51,15 @@ body:has(.tg-pg) .wrapper, body:has(.tg-pg) .v-align, body:has(.tg-pg) .guest-co
 .tg-input--code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; font-size: 22px; }
 .tg-input--code::placeholder { letter-spacing: .14em; opacity: .45; }
 .tg-state__actions .tg-codeform .tg-btn { align-self: stretch; }
+
+/* Feierabend-Rechner */
+.tg-fb { display: flex; flex-direction: column; gap: 12px; }
+.tg-fb__head { display: flex; align-items: center; gap: 8px; color: var(--tg-primary); } .tg-fb__head b { font-size: 16px; color: var(--tg-text); } .tg-fb__pct { margin-left: auto; font-size: 13px; color: var(--tg-muted); }
+.tg-fb__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tg-fb__col { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--tg-bg); border: 1px solid var(--tg-border); }
+.tg-fb__lbl { font-size: 12.5px; color: var(--tg-muted); } .tg-fb__t { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; } .tg-fb__in { font-size: 13px; color: var(--tg-muted); min-height: 1.3em; }
+.tg-fb__bar { height: 8px; border-radius: 99px; background: var(--tg-tint2); overflow: hidden; } .tg-fb__bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--tg-primary), var(--tg-ok)); transition: width .6s ease; }
+.tg-fb__warns { display: flex; flex-direction: column; gap: 6px; } .tg-fb__warns:empty { display: none; }
+.tg-fb__w { font-size: 13.5px; padding: 8px 12px; border-radius: 12px; } .tg-fb__w--bad { background: var(--tg-err-bg); color: var(--tg-err); font-weight: 650; } .tg-fb__w--warn { background: var(--tg-warn-bg); color: var(--tg-warn); } .tg-fb__w--ok { background: var(--tg-ok-bg); color: var(--tg-ok); font-weight: 650; }
+@media (prefers-reduced-motion: reduce) { .tg-fb__bar i { transition: none; } }
+.tg-fb__head b { white-space: nowrap; } .tg-fb__pct { white-space: nowrap; font-size: 12.5px; }

@@ -37,6 +37,16 @@ final class Rules {
 	public const DAY_HINT = 480;
 	public const WEEK_LIMIT = 2880;
 	public const REST_MIN = 660;
+	/** § 4 ArbZG: a break is required above this net time ... */
+	public const BREAK30_AT = 360;
+	public const BREAK30_MIN = 30;
+	public const BREAK45_AT = 540;
+	public const BREAK45_MIN = 45;
+
+	/** break minutes § 4 requires for a given net working time */
+	public static function requiredPause(int $netMin): int {
+		return $netMin > self::BREAK45_AT ? self::BREAK45_MIN : ($netMin > self::BREAK30_AT ? self::BREAK30_MIN : 0);
+	}
 
 	/**
 	 * Aggregates rows to days.
@@ -106,9 +116,9 @@ final class Rules {
 				} elseif ($d['net'] > self::DAY_HINT) {
 					$add(self::DAY8, self::LEVEL_HINT, $d['net']);
 				}
-				if ($d['net'] > 540 && $d['pause'] < 45) {
+				if ($d['net'] > self::BREAK45_AT && $d['pause'] < self::BREAK45_MIN) {
 					$add(self::BREAK45, self::LEVEL_VIOLATION, $d['pause']);
-				} elseif ($d['net'] > 360 && $d['pause'] < 30) {
+				} elseif ($d['net'] > self::BREAK30_AT && $d['pause'] < self::BREAK30_MIN) {
 					$add(self::BREAK30, self::LEVEL_VIOLATION, $d['pause']);
 				}
 				$prev = $dm[$uid][Dates::add($day, -1)] ?? null;

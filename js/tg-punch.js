@@ -84,6 +84,7 @@
         var act = (raw && raw.action) || label || 'in';
         setStatus(raw);
         S.busy = false;
+        api.status().then(function (r2) { var n2 = TG.model.status(r2); if (S.status && n2.feierabend) { S.status.feierabend = n2.feierabend; S.fetchedAt = Date.now(); S.skew = core.skewOf(n2.serverNow, S.fetchedAt); render(); } }, function () {});
         var at = new Date();
         S.result = { kind: act, at: core.pad(at.getHours()) + ':' + core.pad(at.getMinutes()), ts: Date.now() };
         ui.vibrate(act === 'out' ? [40, 60, 40] : [30, 40, 30]);
@@ -289,7 +290,55 @@
       ui.confirm(t('confirm_end_t'), t('confirm_end_p'), t('act_end_do'), t('cancel'), false).then(function (ok) { if (ok) { doPunch({ action: 'out' }, 'out'); } });
     }
 
+    var fbEls = null;
+    function feierabendCard() {
+      var f = S.status && S.status.feierabend;
+      fbEls = null;
+      if (!f || f.status === 'nodata') { return null; }
+      fbEls = { a: h('b', { 'class': 'tg-fb__t' }), aIn: h('span', { 'class': 'tg-fb__in' }), c: h('b', { 'class': 'tg-fb__t' }), cIn: h('span', { 'class': 'tg-fb__in' }), bar: h('i'), pct: h('span', { 'class': 'tg-fb__pct' }), warn: h('div', { 'class': 'tg-fb__warns' }) };
+      return h('section', { 'class': 'tg-card tg-fb', 'aria-label': t('fb_title') },
+        h('div', { 'class': 'tg-fb__head' }, ui.icon('clock', 18), h('b', null, t('fb_title')), fbEls.pct),
+        h('div', { 'class': 'tg-fb__cols' },
+          h('div', { 'class': 'tg-fb__col' }, h('span', { 'class': 'tg-fb__lbl' }, t('fb_earliest')), fbEls.a, fbEls.aIn),
+          h('div', { 'class': 'tg-fb__col' }, h('span', { 'class': 'tg-fb__lbl' }, t('fb_contract')), fbEls.c, fbEls.cIn)),
+        h('div', { 'class': 'tg-fb__bar', role: 'presentation' }, fbEls.bar), fbEls.warn);
+    }
+    function fbClock(min) { return core.pad(Math.floor(min / 60) % 24) + ':' + core.pad(min % 60); }
+    function fbWhen(minOfDay, live, el) {
+      var d = Math.round(minOfDay - live);
+      el.textContent = d > 0 ? t('fb_in', { time: core.fmtHM(d) }) : t('fb_now');
+    }
+    function tickFeierabend() {
+      var f = S.status && S.status.feierabend;
+      if (!f || !fbEls) { return; }
+      var live = f.nowMin + (Date.now() - S.fetchedAt) / 60000;
+      var final = f.status === 'final';
+      fbEls.a.textContent = f.earliestMin === null ? '–' : fbClock(f.earliestMin);
+      fbEls.c.textContent = f.contractMin === null ? '–' : fbClock(f.contractMin);
+      if (final) { fbEls.aIn.textContent = t('fb_done'); fbEls.cIn.textContent = ''; }
+      else {
+        if (f.earliestMin === null) { fbEls.aIn.textContent = ''; } else { fbWhen(f.earliestMin, live, fbEls.aIn); }
+        if (f.contractMin === null) { fbEls.cIn.textContent = ''; } else { fbWhen(f.contractMin, live, fbEls.cIn); }
+      }
+      var net = core.liveNet(S.status.netToday, S.status.state, S.fetchedAt, Date.now());
+      var pct = f.targetMin > 0 ? Math.max(0, Math.min(100, Math.round(net * 100 / f.targetMin))) : 0;
+      fbEls.bar.style.width = pct + '%';
+      fbEls.pct.textContent = f.targetMin > 0 ? t('fb_progress', { pct: pct }) : '';
+      var msgs = { break_due: ['fb_break_due', { time: core.fmtHM(f.breakNeededNowMin) }], break_soon: ['fb_break_soon'], break_too_short: ['fb_too_short'], day10_near: ['fb_day10_near'], day10_over: ['fb_day10_over'], target_reached: ['fb_target_reached'], target_over_limit: ['fb_target_over'] };
+      var key = (f.warnings || []).join(',');
+      if (fbEls.warn.getAttribute('data-k') !== key) {
+        fbEls.warn.setAttribute('data-k', key);
+        ui.clear(fbEls.warn);
+        (f.warnings || []).forEach(function (w) {
+          var m = msgs[w]; if (!m) { return; }
+          var bad = w === 'break_due' || w === 'day10_over' || w === 'break_too_short';
+          fbEls.warn.appendChild(h('div', { 'class': 'tg-fb__w tg-fb__w--' + (bad ? 'bad' : (w === 'target_reached' ? 'ok' : 'warn')) }, t(m[0], m[1])));
+        });
+      }
+    }
+
     function tick() {
+      tickFeierabend();
       if (!S.status || !centerEl) { return; }
       var st = S.status, now = Date.now();
       var net = core.liveNet(st.netToday, st.state, S.fetchedAt, now);
@@ -336,6 +385,7 @@
       if (S.error) { host.appendChild(errorBanner()); }
       if (S.paired !== null) { host.appendChild(h('div', { 'class': 'tg-flash tg-flash--in', role: 'status' }, h('span', { 'class': 'tg-flash__tick' }, ui.icon('check', 22)), h('span', null, S.paired ? t('go_paired_hi', { name: S.paired }) : t('go_paired')))); }
       host.appendChild(statusCard());
+      var fb = feierabendCard(); if (fb) { host.appendChild(fb); }
       addInstall();
       renderActions(); tick(); renderFoot();
     }

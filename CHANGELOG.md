@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.0] - 2026-12-20
+
+* **Clock-out calculator on the phone.** The `/go` page now shows the earliest lawful clock-out (§ 3 and § 4 ArbZG: break needed after 6 h and 9 h, 10 h limit) and the time the daily target is reached, with a live countdown, a progress bar and plain warnings (break missing, 10 h limit near). Breaks already taken count; a running break counts from its start. The numbers come from the same constants as the rules and live warnings. `GET /api/status` gained a `feierabend` object.
+
 ## [0.3.1] - 2026-12-20
 
 * New headline picture for the Nextcloud App Store ("Scan in. Stay legal.") and a new screenshot order. No code changes.

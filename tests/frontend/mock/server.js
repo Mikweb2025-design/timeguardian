@@ -19,6 +19,15 @@ const today = () => core.fmtDay(Date.now() + OFF * 60000);
 const nowMin = () => { const d = new Date(Date.now() + OFF * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
 const USERS = { anna: 'Anna Weber', boss: 'Bernd Chef', ben: 'Ben Keller', chiara: 'Chiara Rossi', dario: 'Dario Fischer' };
 const S = { entries: [], nextId: 1, state: {}, conf: {}, devices: [], pair: {}, absences: [], corrections: [], audit: [], mode: {}, lang: {} };
+/* Näherung von lib/Domain/Feierabend.php nur für die Sichtprüfung (die echte Rechnung ist in PHP getestet) */
+function feierabendMock(uid, st) {
+  const net = netNow(uid), now = nowMin(), target = Math.round(S.conf[uid].weeklyMin / 5);
+  if (st.state === 'none') { return { status: 'nodata', state: 'none', warnings: [] }; }
+  const need = (n) => (n > 540 ? 45 : n > 360 ? 30 : 0);
+  const pause = 0, needNow = Math.max(0, need(net) - pause), needC = Math.max(0, need(Math.max(net, target)) - pause);
+  const warn = []; if (need(net) > pause) { warn.push('break_due'); } if (net >= target) { warn.push('target_reached'); }
+  return { status: st.state === 'done' ? 'final' : 'live', state: st.state, netMin: net, pauseMin: pause, targetMin: target, breakNeededNowMin: needNow, earliestMin: now + needNow, contractMin: now + Math.max(0, target - net) + needC, nowMin: now, warnings: warn };
+}
 function addEntry(uid, day, s, e, pause, project, source) {
   const en = { id: S.nextId++, uid, day, startMin: s, endMin: e, pauseMin: pause, project: project || null, note: null, source: source || 'scan' };
   S.entries.push(en); return en;
@@ -83,7 +92,7 @@ function netNow(uid) {
 }
 function status(uid) {
   const st = S.state[uid];
-  return { name: USERS[uid], mode: S.mode[uid], state: st.state, since: st.since, pauseSince: st.pauseSince, now: new Date(Date.now() + (S.skew || 0) * 1000).toISOString(), netMinToday: netNow(uid), weekNetMin: weekObj(uid, today(), uid).netMin, targetMin: S.conf[uid].weeklyMin, limitMin: 2880 };
+  return { name: USERS[uid], mode: S.mode[uid], state: st.state, since: st.since, pauseSince: st.pauseSince, now: new Date(Date.now() + (S.skew || 0) * 1000).toISOString(), netMinToday: netNow(uid), weekNetMin: weekObj(uid, today(), uid).netMin, targetMin: S.conf[uid].weeklyMin, limitMin: 2880, feierabend: feierabendMock(uid, st) };
 }
 function account(uid) {
   const hist = [], t0 = today(); let bal = 95;
