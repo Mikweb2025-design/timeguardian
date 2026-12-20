@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>TimeGuardian store hero</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1600px;height:900px;overflow:hidden;background:#06101f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;color:#eaf4ff}
+.stage{position:relative;width:1600px;height:900px;overflow:hidden;background:radial-gradient(1100px 700px at 78% 6%,#12417a 0%,transparent 60%),radial-gradient(900px 600px at 0% 100%,#0d3a55 0%,transparent 60%),#06101f}
+.blob{position:absolute;border-radius:50%;filter:blur(100px)}
+.b1{width:520px;height:520px;left:-140px;top:-160px;background:#3b82f6;opacity:.42}
+.b2{width:480px;height:480px;left:560px;top:420px;background:#22d3ee;opacity:.18}
+.b3{width:520px;height:420px;right:-140px;bottom:-140px;background:#6366f1;opacity:.3}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(70% 70% at 50% 50%,#000,transparent)}
+h1{position:absolute;left:84px;top:62px;font-size:96px;line-height:1.02;font-weight:850;letter-spacing:-.04em;background:linear-gradient(95deg,#fff 5%,#a5d8ff 52%,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{position:absolute;left:88px;top:288px;font-size:29px;font-weight:500;color:#a8c9ee;max-width:880px;line-height:1.38}
+.sub b{color:#fff}
+.badge{position:absolute;right:84px;top:70px;display:flex;align-items:center;gap:12px;padding:11px 20px;border-radius:999px;background:rgba(34,211,238,.14);border:1px solid rgba(103,232,249,.5);font-size:20px;font-weight:650;color:#a5f3fc}
+.badge svg{width:22px;height:22px}
+svg.art{position:absolute;left:0;top:0;width:1600px;height:900px;pointer-events:none}
+.card{position:absolute;left:1010px;width:510px;height:100px;border-radius:22px;padding:15px 22px;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(14px);box-shadow:0 20px 40px rgba(0,0,0,.35);display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
+.ico{width:48px;height:48px;border-radius:15px;display:grid;place-items:center}
+.ico svg{width:26px;height:26px}
+.card .t{font-size:21px;font-weight:700;line-height:1.2}
+.card .d{font-size:15px;color:#8fb8e8;margin-top:3px}
+.card .r{text-align:right;font-size:34px;font-weight:850;font-variant-numeric:tabular-nums;line-height:1}
+.card .r small{display:block;font-size:14px;font-weight:650;margin-top:5px}
+.chips{position:absolute;left:84px;right:84px;bottom:46px;display:flex;gap:14px;flex-wrap:wrap}
+.chip{padding:11px 20px;border-radius:999px;font-size:21px;font-weight:650;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);color:#d6e8fb;display:flex;gap:9px;align-items:center}
+.chip i{width:10px;height:10px;border-radius:50%}
+
+</style></head><body>
+<div class="stage">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid"></div>
+  <h1>Scan in.<br>Stay legal.</h1>
+  <div class="sub"><b>Working time by QR code.</b> Scan at the kiosk - every day is checked against the German working time act.</div>
+  <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-5"/></svg>Private · runs on your own Nextcloud</div>
+<svg class="art" viewBox="0 0 1600 900"><defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="seg1" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+<rect x="128" y="408" width="299" height="299" rx="20" fill="rgba(255,255,255,.93)"/>
+<rect x="150" y="430" width="105" height="105" rx="4" fill="#0b1b33"/><rect x="165" y="445" width="75" height="75" fill="#fff"/><rect x="180" y="460" width="45" height="45" fill="#0b1b33"/>
+<rect x="300" y="430" width="105" height="105" rx="4" fill="#0b1b33"/><rect x="315" y="445" width="75" height="75" fill="#fff"/><rect x="330" y="460" width="45" height="45" fill="#0b1b33"/>
+<rect x="150" y="580" width="105" height="105" rx="4" fill="#0b1b33"/><rect x="165" y="595" width="75" height="75" fill="#fff"/><rect x="180" y="610" width="45" height="45" fill="#0b1b33"/>
+<rect x="270" y="430" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="445" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="475" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="505" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="520" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="150" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="165" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="180" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="195" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="210" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="240" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="255" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="315" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="345" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="375" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="390" y="550" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="565" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="285" y="565" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="315" y="565" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="360" y="565" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="390" y="565" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="580" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="285" y="580" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="315" y="580" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="330" y="580" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="360" y="580" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="375" y="580" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="285" y="595" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="360" y="595" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="390" y="595" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="610" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="300" y="610" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="315" y="610" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="330" y="610" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="625" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="330" y="625" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="375" y="625" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="640" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="345" y="640" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="360" y="640" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="390" y="640" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="285" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="300" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="315" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="345" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="360" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="375" y="655" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="270" y="670" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="285" y="670" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="360" y="670" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="375" y="670" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="390" y="670" width="13" height="13" rx="2" fill="#0b1b33"/>
+<rect x="120" y="550" width="315" height="6" rx="3" fill="#22d3ee" filter="url(#glow)"/>
+<path d="M431 560 C 520 520 560 560 610 580" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 9"/>
+<text x="620" y="598" fill="#a5d8ff" font-size="16" font-weight="650">Today</text>
+<rect x="620" y="620" width="340" height="26" rx="13" fill="rgba(255,255,255,.1)"/>
+<rect x="620" y="620" width="120" height="26" rx="13" fill="url(#seg1)"/>
+<rect x="744" y="620" width="34" height="26" fill="#fbbf24"/>
+<rect x="782" y="620" width="150" height="26" rx="13" fill="url(#seg1)"/>
+<g fill="#d6e8fb" font-size="14" font-weight="650" text-anchor="middle"><text x="632" y="672">08:02</text><text x="761" y="672">11:30</text><text x="924" y="672">now</text></g>
+<path d="M960 612 l0 -34" stroke="#fb7185" stroke-width="3" stroke-dasharray="4 4"/><text x="954" y="570" fill="#fda4af" font-size="14" font-weight="700" text-anchor="middle">10 h limit</text>
+</svg>
+  <div class="card" style="top:200px"><div class="ico" style="background:#38bdf838;color:#38bdf8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><div class="t">Clocked in</div><div class="d">Scan of the kiosk code · 08:02</div></div><div class="r" style="color:#38bdf8">6 h 12<small style="color:#38bdf8">today so far</small></div></div>
+  <div class="card" style="top:340px"><div class="ico" style="background:#fbbf2438;color:#fbbf24"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 9h2a2.500 2.500 0 0 1 0 5h-2M7 3v2M11 3v2"/></svg></div><div><div class="t">Break reminder</div><div class="d">5 h 45 without a break</div></div><div class="r" style="color:#fbbf24">30 min<small style="color:#fbbf24">needed after 6 h</small></div></div>
+  <div class="card" style="top:480px"><div class="ico" style="background:#fb718538;color:#fb7185"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></div><div><div class="t">Daily limit</div><div class="d">Warning at 9 h 30 · limit 10 h</div></div><div class="r" style="color:#fb7185">9 h 30<small style="color:#fb7185">live notification</small></div></div>
+  <div class="card" style="top:620px"><div class="ico" style="background:#34d39938;color:#34d399"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M3 20c0-3.500 3-5.500 6-5.500s6 2 6 5.500M15 20c0-2 1.500-3.500 3.500-3.500S22 18 22 20"/></svg></div><div><div class="t">Team heatmap</div><div class="d">Who is in now · violations</div></div><div class="r" style="color:#34d399">12<small style="color:#34d399">people in</small></div></div>
+  <div class="chips"><span class="chip"><i style="background:#38bdf8"></i>ArbZG checks</span><span class="chip"><i style="background:#22d3ee"></i>Rotating signed QR</span><span class="chip"><i style="background:#fbbf24"></i>Time account</span><span class="chip"><i style="background:#34d399"></i>Absences</span><span class="chip"><i style="background:#a78bfa"></i>Monthly PDF</span><span class="chip"><i style="background:#f472b6"></i>Live warnings</span><span class="chip"><i style="background:#93c5fd"></i>EN · DE · IT</span></div>
+</div>
+</body></html>

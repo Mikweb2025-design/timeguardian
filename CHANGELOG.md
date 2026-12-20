@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.1] - 2026-12-20
+
+* New headline picture for the Nextcloud App Store ("Scan in. Stay legal.") and a new screenshot order. No code changes.
+
 ## [0.3.0] - 2026-12-01
 
 * **Presence board and emergency roll call.** Live view of who is in, on a break, working remotely, absent or gone, with the time since the last punch. The roll call lists the people physically on site right now (one tap, printable). Managers see names and details; a kiosk account only sees names and a neutral "absent".
