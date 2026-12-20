@@ -207,6 +207,20 @@ and `byProject`: `[{"project":"Support","netMin":900}]`.
 public holidays of the configured federal state have target 0; vacation, sick leave and business trips credit the target
 for the day, flex time does not.
 
+### `GET /api/forecast?horizon=month|year&dailyDeltaMin=0` (since 0.5)
+Time account forecast: where the balance ends if the remaining working days are worked as planned, plus a what-if
+(`dailyDeltaMin`, -240..240 minutes per worked day, e.g. -30 = leave half an hour earlier every day).
+```json
+{ "horizon": "month", "from": "2026-12-21", "to": "2026-12-31", "startBalanceMin": 95, "dailyDeltaMin": 0,
+  "endBalanceMin": 95, "changeMin": 0, "workDays": 6, "targetMin": 2880, "creditMin": 960, "zeroDeltaPerDayMin": -16,
+  "points": [ { "day": "2026-12-21", "balanceMin": 95 } ],
+  "scenarios": [ { "dailyDeltaMin": -60, "endBalanceMin": -265 } ] }
+```
+Starts today (the account ends yesterday). Holidays of the configured state and the working-day mask are respected;
+approved vacation, sick leave and business trips credit the day's target, an approved flex day does not.
+`zeroDeltaPerDayMin` = minutes per worked day that would bring the balance to zero (`null` without working days).
+`scenarios` = end balance for -60, -30, 0, +30, +60. Deterministic, computed on request, nothing is stored or sent.
+
 ### `GET /api/assistant` (since 0.3)
 Smart Fix: suggestions for the caller's own bookings, computed from the last 8 weeks.
 ```json

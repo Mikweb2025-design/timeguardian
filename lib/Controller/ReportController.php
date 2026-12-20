@@ -42,6 +42,11 @@ class ReportController extends BaseController {
 	}
 
 	#[NoAdminRequired]
+	public function forecast(?string $horizon = null, ?int $dailyDeltaMin = 0): Response {
+		return $this->run(fn () => $this->reports->forecast($this->access->requireMember(), $horizon, (int)$dailyDeltaMin));
+	}
+
+	#[NoAdminRequired]
 	public function violations(?string $from = null, ?string $to = null): Response {
 		return $this->run(function () use ($from, $to) {
 			$uid = $this->access->requireMember();

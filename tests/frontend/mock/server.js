@@ -209,6 +209,13 @@ const server = http.createServer(async (req, res) => {
     if (uid === 'boss' || uid === 'anna') { sc.night25 += 135; sc.sunday += 270; sc.night40 += 45; }
     return send(res, 200, Object.assign({ ym, from: ym + '-01', to: ym + '-' + pad(core.daysInMonth(ym)) }, pr, { byProject: Object.keys(bp).map((k) => ({ project: k || null, netMin: bp[k] })), surcharges: sc })); }
   if (api === '/account') return send(res, 200, accOf(uid));
+  if (api === '/forecast') {
+    const year = q.get('horizon') === 'year', dl = Math.max(-240, Math.min(240, +(q.get('dailyDeltaMin') || 0)));
+    const from = t0, to = year ? t0.slice(0, 4) + '-12-31' : t0.slice(0, 7) + '-' + pad(core.daysInMonth(t0.slice(0, 7)));
+    const run = (delta) => { let b = accOf(uid).balanceMin, wd = 0; const pts = []; let d = from; while (d <= to) { const dow = new Date(d + 'T12:00:00Z').getUTCDay(); if (dow >= 1 && dow <= 5) { wd++; b += delta; } if (d === from || dow === 0 || d === to) pts.push({ day: d, balanceMin: b }); d = core.addDays(d, 1); } return { b, wd, pts }; };
+    const r = run(dl), start = accOf(uid).balanceMin;
+    return send(res, 200, { horizon: year ? 'year' : 'month', from, to, startBalanceMin: start, dailyDeltaMin: dl, endBalanceMin: r.b, changeMin: r.b - start, workDays: r.wd, targetMin: r.wd * 480, creditMin: 0, zeroDeltaPerDayMin: r.wd ? Math.round(-start / r.wd) : null, points: r.pts, scenarios: [-60, -30, 0, 30, 60].map((x) => ({ dailyDeltaMin: x, endBalanceMin: run(x).b })) });
+  }
   if (api === '/violations') return send(res, 200, { violations: period(uid, q.get('from'), q.get('to'), uid).violations });
   if (api === '/pair' && verb === 'POST') { const token = require('crypto').randomBytes(32).toString('hex'); const code = Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join(''); S.pair[token] = { uid, exp: Date.now() + 300000, used: false, code }; S.pair['code:' + code] = S.pair[token]; const url = 'http://' + req.headers.host + BASE + '/pair/' + token; return send(res, 201, { token, code: code.slice(0, 4) + '-' + code.slice(4), url, qrText: url, expires: new Date(Date.now() + 300000).toISOString(), expiresInSec: 300 }); }
   if (api === '/devices' && verb === 'GET') return send(res, 200, { devices: S.devices.filter((d) => d.uid === uid).map((d) => ({ id: d.id, label: d.label, createdAt: d.createdAt, lastUsed: d.lastUsed, expiresAt: d.expiresAt, revoked: d.revoked })) });

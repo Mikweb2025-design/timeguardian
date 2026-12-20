@@ -291,7 +291,21 @@
     help_priv_1: 'Beginn, Ende und Pausen deiner Arbeitszeit sowie Anträge und deren Änderungsprotokoll.',
     help_priv_2: 'Dein gekoppeltes Telefon kann nur stempeln, mehr nicht. Du kannst es jederzeit unter Geräte widerrufen.',
     help_priv_3: 'Die Daten werden nach der eingestellten Aufbewahrungsfrist gelöscht. Unter Einstellungen exportierst du alle deine Daten.',
-    help_more_t: 'Weiterführend'
+    help_more_t: 'Weiterführend',
+    fc_title: 'Zeitkonto-Prognose',
+    fc_horizon: 'Zeitraum',
+    fc_month: 'Bis Monatsende',
+    fc_year: 'Bis Jahresende',
+    fc_scenario: 'Was-wäre-wenn: jeden Arbeitstag …',
+    fc_same: 'wie geplant',
+    fc_min_per_day: 'min/Tag',
+    fc_end: 'Saldo am {date}',
+    fc_change: '{time} gegenüber heute',
+    fc_workdays: '{n} Arbeitstage, Soll {time}',
+    fc_zero: 'Um bei null zu landen: {time} pro Arbeitstag',
+    fc_zero_none: 'Keine Arbeitstage mehr in diesem Zeitraum.',
+    fc_note: 'Prognose ab heute: Feiertage, genehmigte Abwesenheiten und dein Tagessoll sind eingerechnet.',
+    fc_chart: 'Prognostizierter Saldo',
   };
 
   /* ======================= ENGLISH ======================= */
@@ -573,7 +587,21 @@
     help_priv_1: 'Start, end and breaks of your working time as well as requests and their change log.',
     help_priv_2: 'Your paired phone can only clock in and out, nothing more. You can revoke it at any time under Devices.',
     help_priv_3: 'Data is deleted after the configured retention period. Under Settings you can export all your data.',
-    help_more_t: 'More'
+    help_more_t: 'More',
+    fc_title: 'Balance forecast',
+    fc_horizon: 'Period',
+    fc_month: 'To month end',
+    fc_year: 'To year end',
+    fc_scenario: 'What if: every working day …',
+    fc_same: 'as planned',
+    fc_min_per_day: 'min/day',
+    fc_end: 'Balance on {date}',
+    fc_change: '{time} vs. today',
+    fc_workdays: '{n} working days, target {time}',
+    fc_zero: 'To end at zero: {time} per working day',
+    fc_zero_none: 'No working days left in this period.',
+    fc_note: 'Projection from today: public holidays, approved absences and your daily target are included.',
+    fc_chart: 'Projected balance',
   };
 
   /* ======================= ITALIANO ======================= */
@@ -855,7 +883,21 @@
     help_priv_1: 'Inizio, fine e pause del tuo orario di lavoro, nonché richieste e relativo registro delle modifiche.',
     help_priv_2: 'Il telefono associato può solo timbrare, nient’altro. Puoi revocarlo in qualsiasi momento in Dispositivi.',
     help_priv_3: 'I dati vengono eliminati dopo il periodo di conservazione impostato. In Impostazioni esporti tutti i tuoi dati.',
-    help_more_t: 'Altro'
+    help_more_t: 'Altro',
+    fc_title: 'Previsione conto ore',
+    fc_horizon: 'Periodo',
+    fc_month: 'A fine mese',
+    fc_year: 'A fine anno',
+    fc_scenario: 'Cosa succede se: ogni giorno lavorativo …',
+    fc_same: 'come previsto',
+    fc_min_per_day: 'min/giorno',
+    fc_end: 'Saldo al {date}',
+    fc_change: '{time} rispetto a oggi',
+    fc_workdays: '{n} giorni lavorativi, obiettivo {time}',
+    fc_zero: 'Per chiudere a zero: {time} al giorno lavorativo',
+    fc_zero_none: 'Nessun giorno lavorativo rimasto in questo periodo.',
+    fc_note: 'Previsione da oggi: festivi, assenze approvate e obiettivo giornaliero sono inclusi.',
+    fc_chart: 'Saldo previsto',
   };
 
   /* ======================= 0.2: Stundenzettel, Urlaubskonto, Stempeln ohne Kiosk, Projekte ======================= */

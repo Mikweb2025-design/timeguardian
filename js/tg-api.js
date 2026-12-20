@@ -119,6 +119,7 @@
     week: function (date) { return request('GET', '/api/week', { query: { date: date } }); },
     month: function (ym) { return request('GET', '/api/month', { query: { ym: ym } }); },
     account: function () { return request('GET', '/api/account'); },
+    forecast: function (horizon, delta) { return request('GET', '/api/forecast', { query: { horizon: horizon, dailyDeltaMin: delta }, device: 'never' }); },
     assistant: function () { return request('GET', '/api/assistant', { device: 'never' }); },
     presence: function () { return request('GET', '/api/presence', { device: 'never' }); },
     violations: function (from, to) { return request('GET', '/api/violations', { query: { from: from, to: to } }); },

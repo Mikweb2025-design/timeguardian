@@ -398,6 +398,58 @@
     return h('div', null, h('div', { 'class': 'tg-balance__meter', role: 'img', 'aria-label': F.sgn(bal) }, knob),
       h('div', { 'class': 'tg-balance__scale', 'aria-hidden': 'true' }, h('span', null, '−40 h'), h('span', null, '0'), h('span', null, '+40 h')));
   }
+  /* ================= PROGNOSE ================= */
+  function forecastCard() {
+    var horizon = 'month', delta = 0;
+    var body = h('div', { 'class': 'tg-fc' });
+    function seg(label, active, fn) {
+      return h('button', { type: 'button', 'class': 'tg-seg__btn' + (active ? ' is-active' : ''), 'aria-pressed': active ? 'true' : 'false', onclick: fn }, label);
+    }
+    function load() {
+      TG.ui.clear(body);
+      body.appendChild(M.loading());
+      api.forecast(horizon, delta).then(function (r) {
+        TG.ui.clear(body);
+        body.appendChild(h('div', { 'class': 'tg-fc__ctrl' },
+          h('div', { 'class': 'tg-seg', role: 'group', 'aria-label': t('fc_horizon') },
+            seg(t('fc_month'), horizon === 'month', function () { if (horizon !== 'month') { horizon = 'month'; load(); } }),
+            seg(t('fc_year'), horizon === 'year', function () { if (horizon !== 'year') { horizon = 'year'; load(); } }))));
+        var tone = r.endBalanceMin < 0 ? 'neg' : 'pos';
+        body.appendChild(h('div', { 'class': 'tg-fc__head' },
+          h('div', null,
+            h('div', { 'class': 'tg-fc__l' }, t('fc_end', { date: F.dayLong(r.to) })),
+            h('div', { 'class': 'tg-fc__v tg-fc__v--' + tone }, F.sgn(r.endBalanceMin)),
+            h('div', { 'class': 'tg-muted' }, t('fc_change', { time: F.sgn(r.changeMin) }))),
+          h('div', { 'class': 'tg-fc__meta' }, t('fc_workdays', { n: r.workDays, time: F.hm(r.targetMin) }))));
+        var chips = h('div', { 'class': 'tg-fc__chips' }, h('span', { 'class': 'tg-fc__chips-l' }, t('fc_scenario')));
+        (r.scenarios || []).forEach(function (sc) {
+          var active = sc.dailyDeltaMin === r.dailyDeltaMin;
+          var lbl = sc.dailyDeltaMin === 0 ? t('fc_same') : (sc.dailyDeltaMin > 0 ? '+' : '−') + Math.abs(sc.dailyDeltaMin) + ' ' + t('fc_min_per_day');
+          chips.appendChild(h('button', { type: 'button', 'class': 'tg-chip tg-fc__chip' + (active ? ' is-active' : ''), 'aria-pressed': active ? 'true' : 'false',
+            onclick: function () { if (delta !== sc.dailyDeltaMin) { delta = sc.dailyDeltaMin; load(); } } },
+            h('span', null, lbl), h('b', { 'class': sc.endBalanceMin < 0 ? 'tg-neg' : sc.endBalanceMin > 0 ? 'tg-pos' : '' }, F.sgn(sc.endBalanceMin))));
+        });
+        body.appendChild(chips);
+        body.appendChild(h('p', { 'class': 'tg-hint' }, r.zeroDeltaPerDayMin !== null
+          ? t('fc_zero', { time: F.sgn(r.zeroDeltaPerDayMin) })
+          : t('fc_zero_none')));
+        var pts = (r.points || []).map(function (p) { return { label: core.fmtDayMonth(p.day, TG.i18n.lang()), value: p.balanceMin }; });
+        if (pts.length > 14) {
+          var step = Math.ceil(pts.length / 14), sampled = [];
+          pts.forEach(function (p, i) { if (i === 0 || i === pts.length - 1 || i % step === 0) { sampled.push(p); } });
+          pts = sampled;
+        }
+        body.appendChild(pts.length ? h('div', { 'class': 'tg-chartbox' }, TG.charts.balanceLine(pts, { W: 640, H: 240, label: t('fc_chart') })) : M.empty(t('fc_zero_none'), 'chart'));
+        body.appendChild(h('p', { 'class': 'tg-hint' }, t('fc_note')));
+      }, function (err) {
+        TG.ui.clear(body);
+        body.appendChild(M.errBox(err, load));
+      });
+    }
+    load();
+    return M.card(t('fc_title'), body);
+  }
+
   views.account = { title: 'nav_account', render: function (ctx) {
     return api.account().then(function (a) {
       var wrap = h('div', { 'class': 'tg-grid' });
@@ -409,6 +461,7 @@
         balanceMeter(bal),
         h('div', { 'class': 'tg-muted' }, t('balance_asof', { date: a.asOf ? F.dayLong(a.asOf) : '–' }) + (a.since ? ' · ' + t('balance_since', { date: F.day(a.since) }) : '')),
         h('p', { 'class': 'tg-hint' }, t('balance_explain'))));
+      wrap.appendChild(forecastCard());
       var hist = a.history || [];
       var pts = hist.map(function (r) { return { label: core.fmtMonthShort(r.ym, TG.i18n.lang()), value: r.balanceMin }; });
       wrap.appendChild(M.card(t('balance_curve'), hist.length ? h('div', { 'class': 'tg-chartbox' }, TG.charts.balanceLine(pts, { W: 640, H: 260, label: t('balance_curve') })) : M.empty(t('no_history'), 'chart')));

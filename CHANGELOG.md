@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.0] - 2026-12-20
+
+* **Time account forecast.** The account page shows where your balance will be at the end of the month or the year if you work the remaining days as planned: public holidays of your state, your working-day mask and approved vacation, sick leave and business trips are included. Try "what if I leave 30 minutes earlier every day" with one tap (-60 / -30 / as planned / +30 / +60 minutes), see how many minutes per day would bring you to zero, and follow the balance on a weekly chart. New endpoint `GET /api/forecast`. Computed on request, nothing is stored or sent anywhere. German, English, Italian.
+
 ## [0.4.0] - 2026-12-20
 
 * **Clock-out calculator on the phone.** The `/go` page now shows the earliest lawful clock-out (§ 3 and § 4 ArbZG: break needed after 6 h and 9 h, 10 h limit) and the time the daily target is reached, with a live countdown, a progress bar and plain warnings (break missing, 10 h limit near). Breaks already taken count; a running break counts from its start. The numbers come from the same constants as the rules and live warnings. `GET /api/status` gained a `feierabend` object.

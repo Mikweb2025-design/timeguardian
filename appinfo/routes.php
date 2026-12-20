@@ -30,6 +30,7 @@ return [
 		['name' => 'report#week', 'url' => '/api/week', 'verb' => 'GET'],
 		['name' => 'report#month', 'url' => '/api/month', 'verb' => 'GET'],
 		['name' => 'report#account', 'url' => '/api/account', 'verb' => 'GET'],
+		['name' => 'report#forecast', 'url' => '/api/forecast', 'verb' => 'GET'],
 		['name' => 'report#violations', 'url' => '/api/violations', 'verb' => 'GET'],
 		['name' => 'assistant#index', 'url' => '/api/assistant', 'verb' => 'GET'],
 

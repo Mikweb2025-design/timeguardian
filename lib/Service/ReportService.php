@@ -11,6 +11,7 @@ use OCA\TimeGuardian\Db\AbsenceMapper;
 use OCA\TimeGuardian\Db\CorrectionMapper;
 use OCA\TimeGuardian\Db\EntryMapper;
 use OCA\TimeGuardian\Domain\Balance;
+use OCA\TimeGuardian\Domain\Forecast;
 use OCA\TimeGuardian\Domain\Dates;
 use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\Projects;
@@ -138,6 +139,33 @@ class ReportService {
 		$net = Report::netByDay(array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $since, $through)));
 		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->userConf->stateOf($uid), $net, $this->approved($uid, $since, $through));
 		return $a;
+	}
+
+	/** time account forecast to the end of the month or year, with an optional what-if daily delta */
+	public function forecast(string $uid, ?string $horizon = null, int $dailyDeltaMin = 0): array {
+		$today = $this->today();
+		$horizon = $horizon === 'year' ? 'year' : 'month';
+		if ($horizon === 'year') {
+			$to = substr($today, 0, 4) . '-12-31';
+		} else {
+			$r = Dates::monthRange(substr($today, 0, 7));
+			$to = $r === null ? $today : $r[1];
+		}
+		$acc = $this->account($uid);
+		$conf = $this->userConf->get($uid);
+		$state = $this->userConf->stateOf($uid);
+		$holidays = Holidays::inRange($today, $to, $state);
+		$absences = $this->approved($uid, $today, $to);
+		return ['horizon' => $horizon] + Forecast::project(
+			$today,
+			$to,
+			(int)($acc['balanceMin'] ?? 0),
+			(int)$conf['weeklyMin'],
+			(int)$conf['daysMask'],
+			$holidays,
+			$absences,
+			$dailyDeltaMin
+		);
 	}
 
 	public function violationList(string $uid, string $from, string $to): array {
