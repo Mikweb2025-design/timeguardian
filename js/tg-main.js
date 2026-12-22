@@ -11,7 +11,7 @@
 
   var NAV = [
     ['today', 'nav_today', 'home'], ['week', 'nav_week', 'chart'], ['month', 'nav_month', 'calendar'], ['account', 'nav_account', 'clock'],
-    ['absences', 'nav_absences', 'sun'], ['corrections', 'nav_corrections', 'edit'], ['team', 'nav_team', 'users', 'chef'],
+    ['absences', 'nav_absences', 'sun'], ['bridge', 'nav_bridge', 'bridge'], ['corrections', 'nav_corrections', 'edit'], ['team', 'nav_team', 'users', 'chef'],
     ['devices', 'nav_devices', 'phone'], ['config', 'nav_config', 'tune', 'chef'], ['settings', 'nav_settings', 'gear'], ['help', 'nav_help', 'help']
   ];
 

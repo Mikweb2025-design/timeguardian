@@ -89,7 +89,8 @@
     var notes = [];
     if (v.carryAtRisk) { notes.push(h('div', { 'class': 'tg-banner tg-banner--warn' }, ui.icon('warn', 18), h('span', null, t('vac_at_risk', { n: v.carryAtRisk, date: v.carryExpires ? F.day(v.carryExpires) : '–' })))); }
     notes.push(h('p', { 'class': 'tg-hint' }, t('vac_hint', { days: String(v.defaultDays), expiry: v.expiry ? v.expiry.split('-').reverse().join('.') + '.' : t('vac_never') })));
-    return M.card(title || t('vac_title'), [nav, kpis].concat(notes), null, 'tg-vac');
+    var plan = onYear && v.year >= +F.today().slice(0, 4) ? h('a', { 'class': 'tg-btn tg-btn--sm', href: '#/bridge?y=' + v.year }, ui.icon('bridge', 18), t('br_open')) : null;
+    return M.card(title || t('vac_title'), [nav, kpis].concat(notes), plan, 'tg-vac');
   }
 
   /* ================= KORREKTUREN ================= */

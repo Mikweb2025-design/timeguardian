@@ -410,6 +410,30 @@ Besides `weeklyMin` and `daysMask`: `remoteOk` (bool), `vacDays` (int 0–60 or 
 working days), `entryDay` / `exitDay` (`YYYY-MM-DD` or `null`, pro-rata vacation), `state` (federal state for holidays or
 `null` = company). Every change is written to the audit log (`conf.update`).
 
+### `GET /api/bridge?year=&style=&gap=&prefer=&avoid=&skip=&flex=` (since 0.6)
+Bridge-day planner: the best breaks for the caller's remaining vacation days. Always the own plan. Read only, nothing is stored;
+a break becomes a request through `POST /api/absences`.
+
+`year`: this or next year (default: next year from November on). `style`: `short` (breaks up to one week), `mixed` (default),
+`long` (from one week off). `gap`: minimum number of days between two breaks, 0..60 (default 7). `prefer`, `avoid`: months, e.g.
+`6,7`. `skip`: days not to be used, e.g. `2027-05-07`. `flex=1`: add the whole flex days the time account covers today.
+```json
+{ "year": 2027, "years": [2026, 2027], "today": "2026-12-22", "state": "BE", "daysMask": 31, "options": { "style": "mixed", "gap": 7 },
+  "vacation": { "left": 34, "entitlement": 30, "carry": 4, "risk": 4, "expires": "2027-03-31", "approved": 0, "pending": 0, "preview": true },
+  "flex": { "days": 1, "balanceMin": 520, "dayMin": 480 }, "days": "hoo...", "holidays": [ { "day": "2027-05-06", "name": "Ascension Day" } ],
+  "blocks": [ { "from": "2027-05-06", "to": "2027-05-09", "daysOff": 4, "cost": 1, "vac": ["2027-05-07"], "holidays": [], "requestFrom": null,
+                "team": { "of": 5, "peak": 2, "names": ["Ben Keller"], "tight": true } } ],
+  "plans": [ { "days": 1, "used": 1, "vacUsed": 1, "flexUsed": 0, "daysOff": 4, "unplaced": 0, "expiring": 3, "blocks": [ { "id": 0, "flex": 0 } ] } ],
+  "teamVisible": true }
+```
+`plans[n]` is the plan for `n` vacation days (0 up to what is left, at most 60), `blocks[].id` points into `blocks`, `flex` = how many
+of the last days of that break are flex time. `risk` = carried-over days that expire on `expires` when unused, `expiring` = how many of
+them this plan does not use. `preview`: the carry-over is computed from the running year and may still change. `requestFrom`: the
+break is more than 365 days ahead and can be requested from that day on. `days`: one letter per day of the year (`w` working day,
+`o` free weekday, `h` public holiday, `x` not employed, own absences `v` vacation, `p` requested, `f` flex, `s` sick, `t` trip).
+`team` is only filled for managers (colleagues away on the vacation days, approved or requested, without the reason); for everybody
+else it is always `null` and `teamVisible` is `false`.
+
 ### `PUT /api/team/person/{uid}/vacation` (manager)
 `{"year": 2026, "carry": 3}` sets the carried-over days of a year by hand (`null` = computed again). Returns
 `{"vacation": Vacation}`; logged as `vacation.carry`.

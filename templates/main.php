@@ -18,6 +18,7 @@ $jsqr = $url->linkTo('timeguardian', 'js/vendor/jsqr.js');
 Util::addScript('timeguardian', 'tg-boot');
 Util::addStyle('timeguardian', 'tg-common');
 Util::addStyle('timeguardian', 'tg-main');
+Util::addStyle('timeguardian', 'tg-bridge');
 Util::addScript('timeguardian', 'vendor/qrcode');
 Util::addScript('timeguardian', 'tg-core');
 Util::addScript('timeguardian', 'tg-i18n');
@@ -31,6 +32,7 @@ Util::addScript('timeguardian', 'tg-scanner');
 Util::addScript('timeguardian', 'tg-main');
 Util::addScript('timeguardian', 'tg-views-time');
 Util::addScript('timeguardian', 'tg-views-people');
+Util::addScript('timeguardian', 'tg-bridge');
 Util::addScript('timeguardian', 'tg-home');
 Util::addScript('timeguardian', 'tg-views-misc');
 ?>

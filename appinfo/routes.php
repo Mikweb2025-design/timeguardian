@@ -70,6 +70,7 @@ return [
 		['name' => 'project#create', 'url' => '/api/projects', 'verb' => 'POST'],
 		['name' => 'project#update', 'url' => '/api/projects/{id}', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],
 		['name' => 'vacation#show', 'url' => '/api/vacation', 'verb' => 'GET'],
+		['name' => 'bridge#index', 'url' => '/api/bridge', 'verb' => 'GET'],
 		['name' => 'timesheet#show', 'url' => '/api/timesheet', 'verb' => 'GET'],
 		['name' => 'timesheet#pdf', 'url' => '/api/timesheet.pdf', 'verb' => 'GET'],
 		['name' => 'timesheet#confirm', 'url' => '/api/timesheet/confirm', 'verb' => 'POST'],

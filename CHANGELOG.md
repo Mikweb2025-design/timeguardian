@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0] - 2026-12-22
+
+* **Bridge-day planner.** New page "Bridge days": it finds the best use of your remaining vacation days and shows the rate for every break ("4 days -> 10 days off"). It knows the public holidays of your state, your own working days (part-timers get other bridges), your carry-over with its expiry date and everything you already planned or requested. Drag the number of days and the year ring re-flows live.
+* Wishes: many short or few long breaks, months to prefer or to keep free, a minimum time between breaks, optionally whole flex days from the time account. Days that would expire are planned first; if some cannot be used in time, the page says so.
+* The plan is computed exactly (dynamic programming, checked against brute force in the tests), for this year and the next one. In November and December the page opens with next year.
+* One click turns a break into a normal absence request, after a confirmation and with the usual approval.
+* Managers see for every break who of their team is already away. Everybody else gets no data about colleagues, not even a number.
+* New endpoint `GET /api/bridge` (own plan, read only). No database change.
+
 ## [0.5.0] - 2026-12-20
 
 * **Time account forecast.** The account page shows where your balance will be at the end of the month or the year if you work the remaining days as planned: public holidays of your state, your working-day mask and approved vacation, sick leave and business trips are included. Try "what if I leave 30 minutes earlier every day" with one tap (-60 / -30 / as planned / +30 / +60 minutes), see how many minutes per day would bring you to zero, and follow the balance on a weekly chart. New endpoint `GET /api/forecast`. Computed on request, nothing is stored or sent anywhere. German, English, Italian.

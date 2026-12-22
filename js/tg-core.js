@@ -307,6 +307,39 @@
     try { return d.toLocaleString(LOCALES[lang] || 'de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: tz || undefined }); } catch (e) { return d.toLocaleString(); }
   }
 
+  /* ---------- 0.6: Brückentage-Planer (reine Logik) ---------- */
+  // Aus den Urlaubstagen einer Auszeit werden ein oder zwei Anträge; die letzten `flex` Tage sind Gleitzeit
+  function bridgeRequests(vac, flex) {
+    var cut = vac.length - clamp(flex || 0, 0, vac.length), out = [];
+    [['vacation', vac.slice(0, cut)], ['flex', vac.slice(cut)]].forEach(function (x) {
+      if (x[1].length) { out.push({ kind: x[0], fromDay: x[1][0], toDay: x[1][x[1].length - 1], days: x[1].length }); }
+    });
+    return out;
+  }
+  // Monatswunsch: neutral -> bevorzugt -> gesperrt -> neutral
+  function cycleMonth(wish, m) {
+    var has = function (l) { return l.indexOf(m) >= 0; }, without = function (l) { return l.filter(function (x) { return x !== m; }); };
+    if (has(wish.prefer)) { return { prefer: without(wish.prefer), avoid: wish.avoid.concat([m]) }; }
+    if (has(wish.avoid)) { return { prefer: wish.prefer, avoid: without(wish.avoid) }; }
+    return { prefer: wish.prefer.concat([m]), avoid: wish.avoid };
+  }
+  // Zustand jedes Tages im Jahresring: Buchstabe aus der API plus V (Urlaubstag), G (Gleitzeit), F (frei in der Auszeit), H (Feiertag in der Auszeit)
+  function bridgeDays(res, plan) {
+    var first = parseDay(res.year + '-01-01'), n = res.days.length;
+    var out = res.days.split('').map(function (c) { return { c: c, b: -1, far: 0 }; });
+    (plan ? plan.blocks : []).forEach(function (ref, k) {
+      var b = res.blocks[ref.id], cut = b.vac.length - ref.flex, near = [];
+      var a = Math.round((parseDay(b.from) - first) / DAY_MS), z = Math.round((parseDay(b.to) - first) / DAY_MS), i;
+      for (i = a; i <= z; i++) {
+        var v = b.vac.indexOf(fmtDay(first + i * DAY_MS));
+        if (v < 0) { near.push(i); }
+        if (i >= 0 && i < n) { out[i].b = k; out[i].c = v >= cut ? 'G' : v >= 0 ? 'V' : out[i].c === 'h' ? 'H' : 'F'; }
+      }
+      for (i = Math.max(0, a); i <= Math.min(n - 1, z); i++) { out[i].far = near.length ? Math.min.apply(null, near.map(function (x) { return Math.abs(x - i); })) : 0; }
+    });
+    return out;
+  }
+
   /* ---------- Regelvorschau für manuelle Buchung (Spiegel der Server-Regeln, Server ist maßgeblich) ---------- */
   // blocks: [{startMin,endMin,pauseMin}] des Tages inkl. Kandidat; prevEndMin: Ende des Vortags relativ zu 00:00 dieses Tages (negativ) oder null
   function previewRules(blocks, prevEndMin, dowIdx) {
@@ -403,6 +436,7 @@
     parseScanText: parseScanText, sameApp: sameApp, CODE_RE: CODE_RE, TOKEN_RE: TOKEN_RE,
     clockTz: clockTz, fmtDayShort: fmtDayShort, fmtDayLong: fmtDayLong, fmtDayMonth: fmtDayMonth, fmtMonth: fmtMonth, fmtMonthShort: fmtMonthShort, fmtDateTime: fmtDateTime,
     previewRules: previewRules, blocksOverlap: blocksOverlap,
+    bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
     fixRequest: fixRequest, rollCallSummary: rollCallSummary, boardSegments: boardSegments, BOARD_ORDER: BOARD_ORDER, surchargeList: surchargeList, SURCHARGE_KEYS: SURCHARGE_KEYS, easeOutCubic: easeOutCubic, tween: tween,
     initials: initials, deviceLabelDefault: deviceLabelDefault, clampStr: clampStr, csvDownloadName: csvDownloadName, sum: sum
   };

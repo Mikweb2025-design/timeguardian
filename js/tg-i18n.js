@@ -1063,6 +1063,71 @@
   };
   ['de', 'en', 'it'].forEach(function (l) { Object.keys(X3[l]).forEach(function (k) { D[l][k] = X3[l][k]; }); });
 
+  // 0.6: Brückentage-Planer
+  var X6 = {
+    de: {
+      nav_bridge: 'Brückentage', tip_bridge: 'Aus wenigen Urlaubstagen viele freie Tage machen',
+      br_title: 'Brückentage-Planer', br_open: 'Urlaub planen', br_lead: 'Wo bringt ein Urlaubstag am meisten? Berechnet aus deinen Arbeitstagen, den Feiertagen deines Bundeslands, deinem Resturlaub und dem, was schon geplant ist.',
+      br_year: 'Jahr', br_use: 'Urlaubstage verplanen', br_left: '{n} übrig', br_budget: 'Anspruch {ent}, Resturlaub {carry}, schon genommen oder beantragt {used}.', br_preview: 'Der Resturlaub aus {year} ist der heutige Stand und kann sich noch ändern.',
+      br_style: 'Lieber', br_style_short: 'Viele kurze', br_style_mixed: 'Gemischt', br_style_long: 'Wenige lange',
+      br_months: 'Monate', br_months_h: 'Einmal tippen: bevorzugt. Zweimal: kein Urlaub.', br_m_any: 'egal', br_m_prefer: 'bevorzugt', br_m_avoid: 'kein Urlaub',
+      br_gap: 'Abstand zwischen zwei Auszeiten', br_gap_0: 'beliebig', br_gap_1w: 'mindestens 1 Woche', br_gap_w: 'mindestens {n} Wochen',
+      br_flex_1: '{n} Gleittag dazunehmen', br_flex_n: '{n} Gleittage dazunehmen', br_flex_h: 'Dein Zeitkonto steht heute bei {time}.', br_skip_reset: 'Abgelehnte Vorschläge wieder zulassen',
+      br_l_vac: 'Urlaubstag', br_l_free: 'dadurch am Stück frei', br_l_hol: 'Feiertag', br_l_abs: 'schon geplant', br_l_we: 'Wochenende',
+      br_day_1: '{n} Tag', br_day_n: '{n} Tage', br_wd_1: '{n} Arbeitstag', br_off_n: '{n} Tage frei', br_block_1: '1 Auszeit', br_block_n: '{n} Auszeiten',
+      br_sum: '{used} einsetzen, {off} Tage frei in {blocks}.', br_ring_label: 'Jahresring {year} mit Wochenenden, Feiertagen, Abwesenheiten und Vorschlägen.', br_swap_cap: 'Tage einsetzen, Tage frei', br_center_none: 'Noch nichts verplant',
+      br_list: 'Vorschläge', br_ask: 'Beantragen', br_other: 'Anderer Vorschlag', br_more: 'und {n} weitere', br_later: 'Anträge gehen höchstens ein Jahr voraus: möglich ab {date}.',
+      br_team: 'Gleichzeitig weg, höchstens {n} von {of}:', br_team_tight: 'Eng im Team, bis zu {n} von {of} weg:', br_team_chef: 'Abwesenheiten im Team siehst nur du als Chef.', br_team_none: 'Ob es im Team passt, prüft dein Chef beim Genehmigen. Abwesenheiten von Kollegen zeigt der Planer nicht.',
+      br_expire_1: '{n} Tag Resturlaub ist bis zum {date} nicht verplant und würde verfallen.', br_expire_n: '{n} Tage Resturlaub sind bis zum {date} nicht verplant und würden verfallen.',
+      br_saved_1: 'Dein Tag Resturlaub ist vor dem Verfall am {date} verplant.', br_saved_n: 'Deine {n} Tage Resturlaub sind vor dem Verfall am {date} verplant.',
+      br_unplaced_1: '{n} Tag bleibt frei verfügbar: Mit deinen Wünschen gibt es dafür keine weitere Brücke.', br_unplaced_n: '{n} Tage bleiben frei verfügbar: Mit deinen Wünschen gibt es dafür keine weitere Brücke.',
+      br_none_left: 'Für {year} ist kein Urlaub mehr übrig.', br_none_zero: 'Zieh den Regler nach rechts, dann wächst dein Jahr.', br_none_fit: 'Mit diesen Wünschen passt keine Brücke. Gib Monate frei, verkleinere den Abstand oder nimm mehr Tage.',
+      br_ask_t: 'Diese Auszeit beantragen?', br_ask_t2: 'Zwei Anträge für diese Auszeit senden?', br_ask_p: '{off} Tage frei: {range}.', br_ask_h: 'Der Antrag läuft wie immer: Dein Chef genehmigt oder lehnt ab.', br_ask_part: 'Der Urlaubsantrag ist gesendet, der Gleitzeitantrag nicht.', br_overlap: 'In diesem Zeitraum gibt es schon eine Abwesenheit.',
+      faq_10_q: 'Wie rechnet der Brückentage-Planer?', faq_10_a: 'Unter Brückentage prüft er alle Kombinationen aus Auszeiten, die zu deinen Wünschen passen, und nimmt die mit den meisten freien Tagen am Stück. Er kennt deine Arbeitstage, die Feiertage deines Bundeslands, deinen Urlaub samt Verfall und deine Abwesenheiten. Tage, die sonst verfallen, verplant er zuerst. Beantragt wird erst, wenn du es bestätigst.'
+    },
+    en: {
+      nav_bridge: 'Bridge days', tip_bridge: 'Turn a few vacation days into many days off',
+      br_title: 'Bridge-day planner', br_open: 'Plan vacation', br_lead: 'Where does a vacation day go furthest? Computed from your working days, the public holidays of your state, your remaining vacation and what is already planned.',
+      br_year: 'Year', br_use: 'Vacation days to plan', br_left: '{n} left', br_budget: 'Entitlement {ent}, carried over {carry}, already taken or requested {used}.', br_preview: 'The carry-over from {year} is as of today and may still change.',
+      br_style: 'Rather', br_style_short: 'Many short', br_style_mixed: 'Mixed', br_style_long: 'Few long',
+      br_months: 'Months', br_months_h: 'Tap once: preferred. Twice: no vacation.', br_m_any: 'no preference', br_m_prefer: 'preferred', br_m_avoid: 'no vacation',
+      br_gap: 'Time between two breaks', br_gap_0: 'any', br_gap_1w: 'at least 1 week', br_gap_w: 'at least {n} weeks',
+      br_flex_1: 'Add {n} flex day', br_flex_n: 'Add {n} flex days', br_flex_h: 'Your time account is at {time} today.', br_skip_reset: 'Allow dismissed suggestions again',
+      br_l_vac: 'Vacation day', br_l_free: 'free in one go', br_l_hol: 'Public holiday', br_l_abs: 'already planned', br_l_we: 'Weekend',
+      br_day_1: '{n} day', br_day_n: '{n} days', br_wd_1: '{n} working day', br_off_n: '{n} days off', br_block_1: '1 break', br_block_n: '{n} breaks',
+      br_sum: 'Use {used}, get {off} days off in {blocks}.', br_ring_label: 'Year ring {year} with weekends, public holidays, absences and suggestions.', br_swap_cap: 'days used, days off', br_center_none: 'Nothing planned yet',
+      br_list: 'Suggestions', br_ask: 'Request', br_other: 'Other suggestion', br_more: 'and {n} more', br_later: 'Requests reach one year ahead at most: possible from {date}.',
+      br_team: 'Away at the same time, at most {n} of {of}:', br_team_tight: 'Tight in the team, up to {n} of {of} away:', br_team_chef: 'Only you as a manager see the absences in the team.', br_team_none: 'Your manager checks whether it fits the team when approving. The planner does not show absences of colleagues.',
+      br_expire_1: '{n} carried-over day is not planned by {date} and would expire.', br_expire_n: '{n} carried-over days are not planned by {date} and would expire.',
+      br_saved_1: 'Your carried-over day is planned before it expires on {date}.', br_saved_n: 'Your {n} carried-over days are planned before they expire on {date}.',
+      br_unplaced_1: '{n} day stays available: your wishes leave no further bridge for it.', br_unplaced_n: '{n} days stay available: your wishes leave no further bridge for them.',
+      br_none_left: 'No vacation left for {year}.', br_none_zero: 'Drag the slider to the right and watch your year grow.', br_none_fit: 'No bridge fits these wishes. Free up months, reduce the time between breaks or use more days.',
+      br_ask_t: 'Request this break?', br_ask_t2: 'Send two requests for this break?', br_ask_p: '{off} days off: {range}.', br_ask_h: 'The request goes the usual way: your manager approves or rejects it.', br_ask_part: 'The vacation request was sent, the flex time request was not.', br_overlap: 'There is already an absence in this period.',
+      faq_10_q: 'How does the bridge-day planner work?', faq_10_a: 'Under Bridge days it checks every combination of breaks that fits your wishes and takes the one with the most days off in a row. It knows your working days, the public holidays of your state, your vacation including expiry, and your absences. Days that would otherwise expire are planned first. Nothing is requested until you confirm it.'
+    },
+    it: {
+      nav_bridge: 'Ponti', tip_bridge: 'Trasforma pochi giorni di ferie in tanti giorni liberi',
+      br_title: 'Pianificatore dei ponti', br_open: 'Pianifica le ferie', br_lead: 'Dove rende di più un giorno di ferie? Calcolato con i tuoi giorni lavorativi, i festivi del tuo Land, le ferie residue e ciò che è già pianificato.',
+      br_year: 'Anno', br_use: 'Giorni di ferie da usare', br_left: '{n} disponibili', br_budget: 'Spettanti {ent}, residui {carry}, già goduti o richiesti {used}.', br_preview: 'Il residuo del {year} è quello di oggi e può ancora cambiare.',
+      br_style: 'Preferisco', br_style_short: 'Tante brevi', br_style_mixed: 'Miste', br_style_long: 'Poche lunghe',
+      br_months: 'Mesi', br_months_h: 'Un tocco: preferito. Due: niente ferie.', br_m_any: 'indifferente', br_m_prefer: 'preferito', br_m_avoid: 'niente ferie',
+      br_gap: 'Distanza tra due pause', br_gap_0: 'qualsiasi', br_gap_1w: 'almeno 1 settimana', br_gap_w: 'almeno {n} settimane',
+      br_flex_1: 'Aggiungi {n} giorno di recupero', br_flex_n: 'Aggiungi {n} giorni di recupero', br_flex_h: 'Il tuo conto ore oggi è a {time}.', br_skip_reset: 'Riammetti le proposte scartate',
+      br_l_vac: 'Giorno di ferie', br_l_free: 'liberi di fila', br_l_hol: 'Festivo', br_l_abs: 'già pianificato', br_l_we: 'Fine settimana',
+      br_day_1: '{n} giorno', br_day_n: '{n} giorni', br_wd_1: '{n} giorno lavorativo', br_off_n: '{n} giorni liberi', br_block_1: '1 pausa', br_block_n: '{n} pause',
+      br_sum: 'Usi {used}, hai {off} giorni liberi in {blocks}.', br_ring_label: 'Anello dell’anno {year} con fine settimana, festivi, assenze e proposte.', br_swap_cap: 'giorni usati, giorni liberi', br_center_none: 'Ancora niente in programma',
+      br_list: 'Proposte', br_ask: 'Richiedi', br_other: 'Altra proposta', br_more: 'e altri {n}', br_later: 'Le richieste arrivano al massimo a un anno: possibile dal {date}.',
+      br_team: 'Assenti insieme, al massimo {n} su {of}:', br_team_tight: 'Team al limite, fino a {n} su {of} assenti:', br_team_chef: 'Le assenze del team le vedi solo tu come responsabile.', br_team_none: 'Se va bene per il team lo verifica il responsabile quando approva. Il pianificatore non mostra le assenze dei colleghi.',
+      br_expire_1: '{n} giorno residuo non è pianificato entro il {date} e scadrebbe.', br_expire_n: '{n} giorni residui non sono pianificati entro il {date} e scadrebbero.',
+      br_saved_1: 'Il tuo giorno residuo è pianificato prima della scadenza del {date}.', br_saved_n: 'I tuoi {n} giorni residui sono pianificati prima della scadenza del {date}.',
+      br_unplaced_1: '{n} giorno resta disponibile: con i tuoi desideri non c’è un altro ponte.', br_unplaced_n: '{n} giorni restano disponibili: con i tuoi desideri non c’è un altro ponte.',
+      br_none_left: 'Per il {year} non restano ferie.', br_none_zero: 'Trascina il cursore verso destra e guarda crescere il tuo anno.', br_none_fit: 'Nessun ponte rispetta questi desideri. Libera qualche mese, riduci la distanza o usa più giorni.',
+      br_ask_t: 'Richiedere questa pausa?', br_ask_t2: 'Inviare due richieste per questa pausa?', br_ask_p: '{off} giorni liberi: {range}.', br_ask_h: 'La richiesta segue il percorso di sempre: il responsabile approva o rifiuta.', br_ask_part: 'La richiesta di ferie è stata inviata, quella di recupero no.', br_overlap: 'In questo periodo c’è già un’assenza.',
+      faq_10_q: 'Come calcola il pianificatore dei ponti?', faq_10_a: 'In Ponti verifica tutte le combinazioni di pause compatibili con i tuoi desideri e sceglie quella con più giorni liberi di fila. Conosce i tuoi giorni lavorativi, i festivi del tuo Land, le ferie con la scadenza e le tue assenze. I giorni che scadrebbero li usa per primi. Nulla viene richiesto senza la tua conferma.'
+    }
+  };
+  ['de', 'en', 'it'].forEach(function (l) { Object.keys(X6[l]).forEach(function (k) { D[l][k] = X6[l][k]; }); });
+
   function has(l) { return LANGS.indexOf(l) >= 0; }
   function lang() { return current; }
   function store(op, v) {

@@ -24,7 +24,7 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
   const used = new Set();
   sources.forEach((s) => { const re = /\bt\('([a-z0-9_]+)'(?!\s*\+)/g; let m; while ((m = re.exec(s))) used.add(m[1]); });
   const fm = /FIELD_MSG = \{([^}]*)\}/.exec(sources.join('\n')); if (fm) { fm[1].replace(/'(f_[a-z_]+)'/g, (a, k) => used.add(k)); }
-  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_corrections', 'nav_team', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
+  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
   const missing = [...used].filter((k) => i18n.dict.de[k] === undefined);
   assert.deepStrictEqual(missing, []);
 });
@@ -32,10 +32,11 @@ test('i18n: dynamische Schlüsselfamilien vollständig', () => {
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
     kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
-    tip_: ['today', 'week', 'month', 'account', 'absences', 'corrections', 'team', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'devices', 'config', 'settings', 'help', 'kiosk'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
     how_: ['1_t', '1_p', '2_t', '2_p', '3_t', '3_p'], go_pair_: [1, 2, 3, 'a1', 'a2'], help_priv_: [1, 2, 3],
-    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
+    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'],
+    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
   Object.keys(fam).forEach((p) => fam[p].forEach((s) => assert.ok(i18n.dict.de[p + s], p + s)));
 });
 test('i18n: Parameter-Ersetzung und Fallback', () => {
@@ -43,6 +44,28 @@ test('i18n: Parameter-Ersetzung und Fallback', () => {
   i18n.setLang('xx'); assert.strictEqual(i18n.lang(), 'de'); assert.strictEqual(i18n.detect('it'), 'it');
 });
 test('i18n: Wochentage 7 je Sprache', () => { ['de', 'en', 'it'].forEach((l) => assert.strictEqual(i18n.dict[l].daynames.split(',').length, 7)); });
+
+/* ---- 0.6: Brückentage-Planer ---- */
+test('Planer: aus einer Auszeit werden Urlaubs- und Gleitzeitantrag', () => {
+  const vac = ['2027-03-30', '2027-03-31', '2027-04-01', '2027-04-02'];
+  assert.deepStrictEqual(core.bridgeRequests(vac, 0), [{ kind: 'vacation', fromDay: '2027-03-30', toDay: '2027-04-02', days: 4 }]);
+  assert.deepStrictEqual(core.bridgeRequests(vac, 1), [{ kind: 'vacation', fromDay: '2027-03-30', toDay: '2027-04-01', days: 3 }, { kind: 'flex', fromDay: '2027-04-02', toDay: '2027-04-02', days: 1 }]);
+  assert.deepStrictEqual(core.bridgeRequests(vac, 9).map((r) => r.kind), ['flex']); assert.deepStrictEqual(core.bridgeRequests([], 0), []);
+});
+test('Planer: Monatswunsch läuft im Kreis', () => {
+  let w = { prefer: [], avoid: [7] };
+  w = core.cycleMonth(w, 5); assert.deepStrictEqual(w, { prefer: [5], avoid: [7] });
+  w = core.cycleMonth(w, 5); assert.deepStrictEqual(w, { prefer: [], avoid: [7, 5] });
+  w = core.cycleMonth(w, 5); assert.deepStrictEqual(w, { prefer: [], avoid: [7] });
+});
+test('Planer: Jahresring kennt jeden Tag, auch über Neujahr', () => {
+  const res = { year: 2027, days: 'h' + 'o'.repeat(2) + 'w'.repeat(359) + 'oow', blocks: [
+    { from: '2026-12-31', to: '2027-01-05', vac: ['2027-01-04', '2027-01-05'] }, { from: '2027-12-29', to: '2028-01-02', vac: ['2027-12-29', '2027-12-31'] }] };
+  const d = core.bridgeDays(res, { blocks: [{ id: 0, flex: 1 }, { id: 1, flex: 0 }] });
+  assert.strictEqual(d.length, 365); assert.strictEqual(d.slice(0, 6).map((x) => x.c).join(''), 'HFFVGw'); assert.strictEqual(d[0].b, 0); assert.strictEqual(d[5].b, -1);
+  assert.deepStrictEqual(d.slice(3, 5).map((x) => x.far), [1, 2]); assert.strictEqual(d[364].c, 'V'); assert.strictEqual(d[364].b, 1);
+  assert.strictEqual(core.bridgeDays(res, null).map((x) => x.c).join(''), res.days);
+});
 
 /* ---- Zeit ---- */
 test('Dauerformate', () => {
