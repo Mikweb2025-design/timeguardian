@@ -454,6 +454,18 @@ break is more than 365 days ahead and can be requested from that day on. `days`:
 `team` is only filled for managers (colleagues away on the vacation days, approved or requested, without the reason); for everybody
 else it is always `null` and `teamVisible` is `false`.
 
+### `GET /api/elastic?week=` (since 0.8)
+The caller's own week for the elastic week planner. There is no user parameter. Read only, nothing is stored. `week`: 0 (this
+week) to 8 (default: 0, or 1 on a free weekend day). All times are minutes after local midnight.
+```json
+{ "week": 0, "maxWeek": 8, "monday": "2026-12-28", "today": "2026-12-29", "nowMin": 600, "balanceMin": 260, "historyDays": 41,
+  "prevEndMin": null, "window": { "earliest": 420, "latest": 1140 },
+  "days": [ { "day": "2026-12-28", "kind": "work", "label": null, "requested": null, "soll": 480, "state": "done", "net": 490,
+              "start": 480, "end": 1000, "pause": 30, "missing": false, "usualStart": 480, "usualPause": 30, "usualSource": "weekday" } ] }
+```
+`kind`: `work`, `off`, `holiday`, `absence` (approved vacation, sick, trip), `flex` (approved flex day). `state`: `done`,
+`running`, `open`. `missing`: a past working day without a complete booking. The redistribution itself is computed in the browser.
+
 ### `PUT /api/team/person/{uid}/vacation` (manager)
 `{"year": 2026, "carry": 3}` sets the carried-over days of a year by hand (`null` = computed again). Returns
 `{"vacation": Vacation}`; logged as `vacation.carry`.

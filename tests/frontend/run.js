@@ -24,7 +24,7 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
   const used = new Set();
   sources.forEach((s) => { const re = /\bt\('([a-z0-9_]+)'(?!\s*\+)/g; let m; while ((m = re.exec(s))) used.add(m[1]); });
   const fm = /FIELD_MSG = \{([^}]*)\}/.exec(sources.join('\n')); if (fm) { fm[1].replace(/'(f_[a-z_]+)'/g, (a, k) => used.add(k)); }
-  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
+  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
   const missing = [...used].filter((k) => i18n.dict.de[k] === undefined);
   assert.deepStrictEqual(missing, []);
 });
@@ -32,11 +32,11 @@ test('i18n: dynamische Schlüsselfamilien vollständig', () => {
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
     kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
-    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'devices', 'config', 'settings', 'help', 'kiosk'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
     how_: ['1_t', '1_p', '2_t', '2_p', '3_t', '3_p'], go_pair_: [1, 2, 3, 'a1', 'a2'], help_priv_: [1, 2, 3],
-    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'],
-    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
+    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'], el_take_: [0, 1, 2], el_l_: ['work', 'extra', 'free', 'ghost', 'done'],
+    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
   Object.keys(fam).forEach((p) => fam[p].forEach((s) => assert.ok(i18n.dict.de[p + s], p + s)));
 });
 test('i18n: Parameter-Ersetzung und Fallback', () => {
@@ -65,6 +65,72 @@ test('Planer: Jahresring kennt jeden Tag, auch über Neujahr', () => {
   assert.strictEqual(d.length, 365); assert.strictEqual(d.slice(0, 6).map((x) => x.c).join(''), 'HFFVGw'); assert.strictEqual(d[0].b, 0); assert.strictEqual(d[5].b, -1);
   assert.deepStrictEqual(d.slice(3, 5).map((x) => x.far), [1, 2]); assert.strictEqual(d[364].c, 'V'); assert.strictEqual(d[364].b, 1);
   assert.strictEqual(core.bridgeDays(res, null).map((x) => x.c).join(''), res.days);
+});
+
+/* ---- 0.8: Wunschfeierabend ---- */
+const elDay = (i, extra) => Object.assign({ day: core.addDays('2026-12-28', i), kind: i < 5 ? 'work' : 'off', label: null, soll: i < 5 ? 480 : 0, state: 'open', net: 0, start: null, end: null, pause: 0, usualStart: 480, usualPause: 30, usualSource: 'weekday' }, extra || {});
+const elWeek = (days) => ({ today: '2026-12-27', nowMin: 600, prevEndMin: null, days: days || [0, 1, 2, 3, 4, 5, 6].map((i) => elDay(i)) });
+const EL = { earliest: 420, latest: 1140, cap: 600 };
+const elOpt = (pins, more) => Object.assign({ pins: pins || {} }, EL, more || {});
+test('Elastisch: ohne Wunsch ist jeder Tag der übliche', () => {
+  const r = core.elasticSolve(elWeek(), elOpt());
+  assert.deepStrictEqual(r.days.slice(0, 5).map((d) => [d.start, d.end, d.net, d.pause]), Array(5).fill([480, 990, 480, 30]));
+  assert.deepStrictEqual([r.goal, r.total, r.short, r.over], [2400, 2400, 0, 0]);
+});
+test('Elastisch: früher gehen verteilt sich gleichmäßig auf die anderen Tage', () => {
+  const r = core.elasticSolve(elWeek(), elOpt({ '2026-12-31': { end: 840 } }));
+  assert.strictEqual(r.days[3].net, 360); assert.strictEqual(r.days[3].pause, 0);
+  assert.strictEqual(r.total, 2400); assert.strictEqual(r.short, 0);
+  const others = [0, 1, 2, 4].map((i) => r.days[i].net - 480);
+  assert.strictEqual(others.reduce((a, b) => a + b), 120); assert.ok(Math.max(...others) - Math.min(...others) <= 5, String(others));
+});
+test('Elastisch: über 9 h kommen 45 min Pause dazu, über 10 h nie, der Rest wird ehrlich ausgewiesen', () => {
+  const r = core.elasticSolve(elWeek(), elOpt({ '2026-12-31': { off: true }, '2027-01-01': { off: true } }));
+  r.days.slice(0, 3).forEach((d) => { assert.strictEqual(d.net, 600); assert.strictEqual(d.pause, 45); assert.strictEqual(d.end - d.start, 645); });
+  assert.deepStrictEqual([r.total, r.short], [1800, 600]);
+});
+test('Elastisch: enges Fenster verschiebt den Beginn nach vorn und überschreitet es nie', () => {
+  const r = core.elasticSolve(elWeek(), elOpt({ '2026-12-31': { off: true } }, { latest: 1020 }));
+  r.days.slice(0, 3).forEach((d) => { assert.ok(d.start >= 420 && d.end <= 1020, JSON.stringify(d)); assert.ok(d.start < 480); });
+  assert.strictEqual(r.total + r.short, 2400);
+});
+test('Elastisch: gebuchte Tage zählen, Überstunden verkürzen den Rest', () => {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => elDay(i, i < 2 ? { state: 'done', net: 570, start: 420, end: 1035, pause: 45 } : {}));
+  const r = core.elasticSolve(Object.assign(elWeek(days), { today: '2026-12-30', nowMin: 420 }), elOpt());
+  assert.deepStrictEqual(r.days.slice(0, 2).map((d) => d.status), ['done', 'done']);
+  assert.deepStrictEqual(r.days.slice(2, 5).map((d) => d.net), [420, 420, 420]); assert.strictEqual(r.total, 2400);
+});
+test('Elastisch: laufender Tag behält Beginn und geleistete Zeit', () => {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => elDay(i, i === 0 ? { state: 'running', net: 500, start: 450, pause: 40 } : {}));
+  const r = core.elasticSolve(Object.assign(elWeek(days), { today: '2026-12-28', nowMin: 990 }), elOpt({ '2026-12-28': { end: 600 } }));
+  const d = r.days[0]; assert.strictEqual(d.start, 450); assert.ok(d.end >= 990); assert.ok(d.net >= 500); assert.ok(d.pause >= 40);
+});
+test('Elastisch: Zeitkonto übernimmt, Ruhezeit zum Vortag wird eingehalten', () => {
+  const a = core.elasticSolve(elWeek(), elOpt({ '2026-12-31': { off: true } }, { take: 480 }));
+  assert.deepStrictEqual([a.target, a.total, a.short], [1920, 1920, 0]); assert.ok(a.days.filter((d) => d.status === 'flex').every((d) => d.net === 480));
+  const b = core.elasticSolve(Object.assign(elWeek(), { prevEndMin: -60 }), elOpt());
+  assert.ok(b.days[0].start + 60 >= 660, 'Montag erst 11 h nach 23:00');
+  const c = core.elasticSolve(elWeek(), elOpt({ '2026-12-28': { end: 1380 }, '2026-12-29': { start: 420 } }));
+  assert.deepStrictEqual(c.days[1].warn, ['rest']);
+});
+test('Elastisch: Zufallswochen halten immer alle Grenzen', () => {
+  let seed = 7; const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let k = 0; k < 600; k++) {
+    const days = [0, 1, 2, 3, 4, 5, 6].map((i) => elDay(i, { soll: i < 5 ? 240 + rnd(5) * 60 : 0, usualStart: 360 + rnd(48) * 5, usualPause: rnd(3) * 30 }));
+    const pins = {}; if (rnd(2)) pins[days[rnd(5)].day] = { off: true }; if (rnd(2)) pins[days[rnd(5)].day] = { end: 600 + rnd(120) * 5 };
+    const o = { earliest: 300 + rnd(8) * 30, latest: 900 + rnd(18) * 30, cap: [480, 540, 600][rnd(3)], pins };
+    const r = core.elasticSolve(elWeek(days), o);
+    const latest = Math.min(o.latest, o.earliest + 780);
+    r.days.forEach((d, i) => {
+      if (d.status !== 'flex') return;
+      assert.ok(d.net <= o.cap && d.net >= 0, 'cap ' + k);
+      assert.ok(d.pause >= (d.net > 540 ? 45 : d.net > 360 ? 30 : 0), 'Pause ' + k);
+      assert.strictEqual(d.end - d.start, d.net + d.pause);
+      assert.ok(d.net === 0 || (d.start >= o.earliest && d.end <= latest), 'Fenster ' + k + JSON.stringify(d));
+      const p = r.days[i - 1]; if (p && p.status === 'flex' && p.net && d.net) assert.ok(d.start + 1440 - p.end >= 660, 'Ruhe ' + k);
+    });
+    assert.strictEqual(r.total - r.target, r.over - r.short);
+  }
 });
 
 /* ---- Zeit ---- */
@@ -202,7 +268,7 @@ test('Boot: fremde Manifest-Links werden entfernt, unseres steht genau einmal im
 test('Service-Worker: keine Navigation, keine Offline-Seite, kein API-Zugriff', () => {
   const sw = fs.readFileSync(path.join(JS, 'tg-sw.js'), 'utf8');
   assert.ok(!/offlinePage|<!doctype|Offline/i.test(sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'keine Offline-Seite');
-  assert.ok(/req\.mode === 'navigate'\) \{ return; \}/.test(sw)); assert.ok(sw.includes("'/api/'")); assert.ok(/tg-shell-v[2-9]/.test(sw));
+  assert.ok(/req\.mode === 'navigate'\) \{ return; \}/.test(sw)); assert.ok(sw.includes("'/api/'")); assert.ok(/tg-shell-v([2-9]|\d\d)/.test(sw));
 });
 test('Seiten: keine Inline-Skripte, Daten nie per innerHTML', () => {
   fs.readdirSync(path.join(__dirname, '../../templates')).forEach((f) => assert.ok(!/<script/i.test(fs.readFileSync(path.join(__dirname, '../../templates', f), 'utf8')), f));

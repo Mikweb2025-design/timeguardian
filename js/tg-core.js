@@ -340,6 +340,112 @@
     return out;
   }
 
+  /* ---------- 0.8: Wunschfeierabend (reine Logik) ---------- */
+  // Zeiten in Minuten ab Mitternacht. Pause nach § 4 ArbZG, mindestens die gewohnte bzw. schon genommene.
+  var EL_STEP = 5, EL_SHORTEST = 240, EL_REST = 660, EL_DAY10 = 600;
+  function elasticPause(net, usual) { return net > 360 ? Math.max(net > 540 ? 45 : 30, usual || 0) : 0; }
+  // größte Nettozeit, die in eine Anwesenheit von g Minuten passt
+  function elasticNet(g, usual, taken) {
+    var n = Math.max(0, Math.floor(g - (taken || 0)));
+    while (n > 0 && n + Math.max(taken || 0, elasticPause(n, usual)) > g) { n--; }
+    return n;
+  }
+  function elasticGross(net, usual, taken) { return net + Math.max(taken || 0, elasticPause(net, usual)); }
+  function ceil5(x) { return Math.ceil(x / EL_STEP) * EL_STEP; }
+
+  /**
+   * Biegt die Woche: feste Tage (gebucht oder mit Wunsch) bleiben, die übrigen Arbeitstage teilen sich den Rest.
+   * o: {earliest, latest, cap, take, pins: {day: {start, end, off}}}
+   */
+  function elasticSolve(model, o) {
+    var earliest = o.earliest, latest = Math.min(o.latest, earliest + 1440 - EL_REST), cap = Math.min(o.cap || EL_DAY10, EL_DAY10);
+    var pins = o.pins || {}, goal = 0, fixed = 0, flex = [];
+    var days = model.days.map(function (d) {
+      var x = { day: d.day, kind: d.kind, status: 'free', soll: d.soll, net: 0, pause: 0, start: null, end: null, baseStart: null, baseEnd: null, pin: null, warn: [] };
+      var work = d.kind === 'work', today = d.day === model.today, pin = pins[d.day] || null;
+      if (work) { goal += d.soll; }
+      if (d.state === 'done') {
+        x.status = 'done'; x.net = d.net; x.start = d.start; x.end = d.end; x.pause = d.pause; fixed += d.net;
+        return x;
+      }
+      if (!work) { return x; }
+      var running = d.state === 'running';
+      var bs = running ? d.start : d.usualStart;
+      if (!running && today) { bs = Math.max(bs, ceil5(model.nowMin)); }
+      var taken = running ? d.pause : 0;
+      x.baseStart = bs; x.baseEnd = bs + elasticGross(d.soll, d.usualPause, taken);
+      x.src = d; x.taken = taken; x.running = running;
+      if (pin && (pin.off && !running || pin.start !== undefined || pin.end !== undefined)) {
+        x.status = 'pinned'; x.pin = pin;
+        if (pin.off && !running) { fixed += 0; return x; }
+        var s = running || pin.start === undefined ? bs : pin.start;
+        var e = pin.end === undefined ? x.baseEnd : pin.end;
+        if (running) { e = Math.max(e, model.nowMin); } else if (today) { s = Math.max(s, ceil5(model.nowMin)); }
+        e = Math.max(e, s);
+        x.start = s; x.end = e; x.net = Math.max(running ? d.net : 0, elasticNet(e - s, d.usualPause, taken));
+        x.pause = e - s - x.net; fixed += x.net;
+        return x;
+      }
+      x.status = 'flex'; flex.push(x);
+      return x;
+    });
+
+    // Grenzen je beweglichem Tag: Fenster, 10-h-Grenze, Ruhezeit zu festen Nachbarn
+    flex.forEach(function (x) {
+      var i = days.indexOf(x), prev = i > 0 ? days[i - 1] : null, next = days[i + 1] || null, d = x.src;
+      var prevEnd = prev ? (prev.end === null || prev.status === 'flex' ? null : prev.end - 1440) : model.prevEndMin;
+      var from = earliest, to = latest;
+      if (!x.running) {
+        if (prevEnd !== null && prevEnd !== undefined) { from = Math.max(from, prevEnd + EL_REST); }
+        if (d.day === model.today) { from = Math.max(from, ceil5(model.nowMin)); }
+      }
+      if (next && next.status !== 'flex' && next.start !== null) { to = Math.min(to, next.start + 1440 - EL_REST); }
+      x.from = x.running ? d.start : from; x.to = to;
+      var fit = elasticNet(Math.max(0, x.to - x.from), d.usualPause, x.taken);
+      x.lo = x.running ? d.net : 0;
+      x.hi = Math.max(x.lo, Math.min(cap, fit));
+      if (!x.running) { x.lo = Math.min(EL_SHORTEST, x.soll, x.hi); }
+      x.net = Math.max(x.lo, Math.min(x.hi, x.soll));
+    });
+
+    var take = Math.max(0, o.take || 0);
+    var need = goal - take - fixed;
+    var diff = need - flex.reduce(function (a, x) { return a + x.net; }, 0);
+    // Wasserfüllung in 5-Minuten-Schritten: alle bewegen sich gleich weit vom Soll weg
+    while (diff !== 0) {
+      var up = diff > 0, best = null;
+      flex.forEach(function (x) {
+        if (up ? x.net >= x.hi : x.net <= x.lo) { return; }
+        if (!best || (up ? x.net - x.soll < best.net - best.soll : x.net - x.soll > best.net - best.soll)) { best = x; }
+      });
+      if (!best) { break; }
+      var step = Math.min(EL_STEP, Math.abs(diff), up ? best.hi - best.net : best.net - best.lo);
+      best.net += up ? step : -step;
+      diff += up ? -step : step;
+    }
+
+    flex.forEach(function (x) {
+      var d = x.src, gross = elasticGross(x.net, d.usualPause, x.taken);
+      // zuerst hinten verlängern; reicht das Fenster nicht, früher anfangen
+      var s = x.running ? d.start : Math.max(x.from, Math.min(x.baseStart, x.to - gross));
+      x.start = s; x.end = s + gross; x.pause = gross - x.net;
+      if (x.running) { x.end = Math.max(x.end, model.nowMin); }
+    });
+
+    var total = 0, last = model.prevEndMin === undefined ? null : model.prevEndMin;
+    days.forEach(function (x) {
+      total += x.net;
+      if (x.status === 'pinned' || x.status === 'flex') {
+        if (x.net > EL_DAY10) { x.warn.push('day10'); }
+        if (x.status === 'pinned' && x.start !== null && !x.running && last !== null && x.start - last < EL_REST) { x.warn.push('rest'); }
+      }
+      last = x.end === null ? null : x.end - 1440;
+      delete x.src; delete x.running; delete x.taken; delete x.from; delete x.to; delete x.lo; delete x.hi;
+    });
+    var target = goal - take;
+    return { days: days, goal: goal, take: take, target: target, total: total, short: Math.max(0, target - total), over: Math.max(0, total - target), flexDays: flex.length, week48: total > 2880 };
+  }
+
   /* ---------- Regelvorschau für manuelle Buchung (Spiegel der Server-Regeln, Server ist maßgeblich) ---------- */
   // blocks: [{startMin,endMin,pauseMin}] des Tages inkl. Kandidat; prevEndMin: Ende des Vortags relativ zu 00:00 dieses Tages (negativ) oder null
   function previewRules(blocks, prevEndMin, dowIdx) {
@@ -436,7 +542,7 @@
     parseScanText: parseScanText, sameApp: sameApp, CODE_RE: CODE_RE, TOKEN_RE: TOKEN_RE,
     clockTz: clockTz, fmtDayShort: fmtDayShort, fmtDayLong: fmtDayLong, fmtDayMonth: fmtDayMonth, fmtMonth: fmtMonth, fmtMonthShort: fmtMonthShort, fmtDateTime: fmtDateTime,
     previewRules: previewRules, blocksOverlap: blocksOverlap,
-    bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
+    elasticSolve: elasticSolve, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
     fixRequest: fixRequest, rollCallSummary: rollCallSummary, boardSegments: boardSegments, BOARD_ORDER: BOARD_ORDER, surchargeList: surchargeList, SURCHARGE_KEYS: SURCHARGE_KEYS, easeOutCubic: easeOutCubic, tween: tween,
     initials: initials, deviceLabelDefault: deviceLabelDefault, clampStr: clampStr, csvDownloadName: csvDownloadName, sum: sum
   };

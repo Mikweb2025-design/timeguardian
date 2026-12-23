@@ -32,6 +32,9 @@ Tokens are never stored or logged in clear text.
 weekday and time. That is an evaluation of behaviour: check with your works council (§ 87 (1) no. 6 BetrVG) and tell your staff.
 Nothing is stored; the result is computed when the page is opened.
 
+**Elastic week.** Each person only sees their own week. The wishes stay in the browser and are not stored or sent; only the chosen
+frame (earliest start, latest end, daily maximum) is remembered in the browser's local storage.
+
 ## Legal basis
 
 Typically the employment relationship and the statutory duty to record working time beyond 8 hours per day and to keep the records for

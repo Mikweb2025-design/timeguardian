@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0] - 2026-12-23
+
+* **Elastic week (everyone).** New page "Elastic week": drag the end of a day to where you need it and the other working days of the week stretch to make up for it, live. Titles say it plainly ("Thursday you can leave at 14:00"). Free afternoons and late starts are one tap, a whole day off too.
+* The law stays in: breaks per § 4 ArbZG (at least your usual one), never more than 10 h a day, 11 h rest, your own frame (earliest start, latest end, daily maximum). What does not fit is shown, not hidden. Holidays, vacation, what is already booked and today's running shift are taken into account.
+* If your time account has overtime, take all or half of the difference from it instead of making it up. Copy the plan as text. Nothing is booked, saved or sent to managers.
+* Your usual start and break are the median of your own bookings of the last 12 weeks. New endpoint `GET /api/elastic` (own week only, read only). No database change. German, English, Italian.
+
 ## [0.7.0] - 2026-12-23
 
 * **Coverage radar (managers).** New page "Coverage radar": a map of the next 4 weeks (up to 12) showing how many people will probably be working in every half hour, and where the gaps are. The next gap is named with day, time and chance. You set how many people are needed and from when to when.

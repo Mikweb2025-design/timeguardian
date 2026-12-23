@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>TimeGuardian elastic week</title>
+<!-- The bars are the plan the app computed for a synthetic test account (week of 28 December 2026, finishing time of Thursday dragged to 12:30). -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1600px;height:900px;overflow:hidden;background:#06101f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;color:#eaf4ff}
+.stage{position:relative;width:1600px;height:900px;background:radial-gradient(1100px 700px at 78% 6%,#12417a 0%,transparent 60%),radial-gradient(900px 600px at 0% 100%,#0d3a55 0%,transparent 60%),#06101f}
+h1{position:absolute;left:72px;top:58px;font-size:72px;line-height:1.04;font-weight:850;letter-spacing:-.04em;background:linear-gradient(95deg,#fff 5%,#a5d8ff 52%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:8px}
+.sub{position:absolute;left:76px;top:346px;width:410px;font-size:24px;line-height:1.45;color:#a8c9ee}.sub b{color:#fff}
+.priv{position:absolute;left:72px;top:816px;font-size:19px;color:#99f6e4;font-weight:650}
+.panel{position:absolute;left:530px;top:60px;width:1010px;height:720px;border-radius:26px;background:rgba(3,12,26,.74);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.head{position:absolute;left:36px;top:30px;font-size:36px;font-weight:800;letter-spacing:-.02em}
+.head2{position:absolute;left:36px;top:84px;font-size:20px;color:#a8c9ee}
+.sum{position:absolute;right:36px;top:32px;text-align:right;font-size:36px;font-weight:800}.sum span{display:block;font-size:17px;font-weight:650;color:#5eead4}
+.ax{position:absolute;top:140px;font-size:15px;color:#7d9cc2;transform:translateX(-50%)}
+.line{position:absolute;top:168px;height:520px;width:1px;background:rgba(255,255,255,.07)}
+.day{position:absolute;left:36px;width:180px;font-size:25px;font-weight:800}.day i{font-style:normal;font-weight:500;font-size:16px;color:#7d9cc2;margin-left:8px}.day b{display:block;font-size:19px;color:#a8c9ee;font-weight:650;font-variant-numeric:tabular-nums}
+.d{position:absolute;right:36px;width:100px;text-align:right;font-size:21px;font-weight:800;color:#fbbf52;font-variant-numeric:tabular-nums}
+.bar,.ghost,.free,.knob{position:absolute}
+.bar{height:48px;border-radius:11px;background:#38a7ef}.ex{background:#f2a22c}.th{background:#14b8a6}
+.ghost{height:62px;border:2px dashed rgba(200,225,255,.38);border-radius:14px}
+.free{height:48px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;background:repeating-linear-gradient(135deg,rgba(45,212,191,.34) 0 8px,rgba(45,212,191,.14) 8px 16px)}
+.knob{width:14px;height:58px;border-radius:9px;background:#fff;box-shadow:0 0 0 9px rgba(45,212,191,.28),0 0 30px #2dd4bf}
+.legend{position:absolute;left:556px;top:804px;display:flex;gap:14px}
+.chip{display:flex;align-items:center;gap:10px;padding:11px 20px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);font-size:19px;font-weight:650}
+.chip em{width:14px;height:14px;border-radius:4px}
+</style></head><body><div class="stage">
+<h1>Drag one day.<br>The week<br>bends.</h1>
+<p class="sub"><b>Elastic week:</b> need to leave early on Thursday? See in a second how Monday to Wednesday make up for it, with breaks, the 10 h limit and 11 h rest built in.<br><br>A plan for you, before you ask anyone.</p>
+<div class="panel" id="p"><div class="head">Thursday you can leave at 12:30.</div><div class="head2">Made up: Mon +1:10 h · Tue +1:10 h · Wed +1:05 h.</div><div class="sum">32:00 h<span>comes out even</span></div></div>
+<div class="legend"><span class="chip"><em style="background:#38a7ef"></em>Work</span><span class="chip"><em style="background:#f2a22c"></em>Longer than usual</span><span class="chip"><em style="background:#2dd4bf"></em>Time gained</span><span class="chip">German working-time law</span></div>
+<div class="priv">Computed from your own bookings</div>
+</div>
+<script>
+// [day, date, start, end, break, usual start, usual end, delta]
+var W=[['Mon','28 Dec',485,1080,45,485,995,'+1:10 h'],['Tue','29 Dec',475,1070,45,475,985,'+1:10 h'],['Wed','30 Dec',480,1070,45,480,990,'+1:05 h'],['Thu','31 Dec',475,750,0,475,985,'−3:25 h'],['Fri','1 Jan']];
+var p=document.getElementById('p'),X=function(m){return 240+(m-420)/(1140-420)*600};
+function add(cls,l,t,w,txt){var e=document.createElement('div');e.className=cls;e.style.left=l+'px';e.style.top=t+'px';if(w!==null)e.style.width=w+'px';if(txt)e.textContent=txt;p.appendChild(e);return e}
+for(var m=420;m<=1140;m+=120){add('ax',X(m),140,null,(m/60<10?'0':'')+m/60+':00');add('line',X(m),168,null)}
+function c(m){return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
+W.forEach(function(d,i){var y=188+i*102;
+ var n=add('day',36,y,null);n.textContent=d[0];var s=document.createElement('i');s.textContent=d[1];n.appendChild(s);var b=document.createElement('b');b.textContent=d[2]?c(d[2])+'–'+c(d[3]):'New Year';n.appendChild(b);
+ if(!d[2])return;
+ var th=i===3,cut=d[2]+Math.round((d[3]-d[2]-d[4])/10)*5,top=y+3;
+ add('ghost',X(d[5]),top-7,X(d[6])-X(d[5]));
+ var cls=th?'bar th':'bar';
+ if(d[4]){add(cls,X(d[2]),top,X(cut)-X(d[2]));add(cls,X(cut+d[4]),top,X(d[3])-X(cut+d[4]))}else add(cls,X(d[2]),top,X(d[3])-X(d[2]));
+ if(!th)add('bar ex',X(d[6]),top,X(d[3])-X(d[6]));
+ if(th){add('free',X(d[3]),top,X(d[6])-X(d[3]),'3 h 55 min free');add('knob',X(d[3])-7,top-5,null)}
+ var dl=add('d',0,y+14,null,d[7]);dl.style.left='auto';if(th)dl.style.color='#5eead4';
+});
+</script></body></html>
