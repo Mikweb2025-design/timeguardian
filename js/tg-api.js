@@ -152,6 +152,8 @@
     addProject: function (b) { return request('POST', '/api/projects', { body: b, device: 'never' }); },
     updateProject: function (id, b) { return request('PUT', '/api/projects/' + encodeURIComponent(id), { body: b, device: 'never' }); },
     vacation: function (year, uid) { return request('GET', '/api/vacation', { query: { year: year, uid: uid }, device: 'never' }); },
+    coverage: function (q) { return request('GET', '/api/coverage', { query: q, device: 'never' }); },
+    coverageSlot: function (q) { return request('GET', '/api/coverage/slot', { query: q, device: 'never' }); },
     bridge: function (q) { return request('GET', '/api/bridge', { query: q, device: 'never' }); },
     setCarry: function (uid, year, carry) { return request('PUT', '/api/team/person/' + encodeURIComponent(uid) + '/vacation', { body: { year: year, carry: carry }, device: 'never' }); },
     timesheet: function (ym, uid) { return request('GET', '/api/timesheet', { query: { ym: ym, uid: uid }, device: 'never' }); },

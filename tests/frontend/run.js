@@ -24,7 +24,7 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
   const used = new Set();
   sources.forEach((s) => { const re = /\bt\('([a-z0-9_]+)'(?!\s*\+)/g; let m; while ((m = re.exec(s))) used.add(m[1]); });
   const fm = /FIELD_MSG = \{([^}]*)\}/.exec(sources.join('\n')); if (fm) { fm[1].replace(/'(f_[a-z_]+)'/g, (a, k) => used.add(k)); }
-  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
+  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
   const missing = [...used].filter((k) => i18n.dict.de[k] === undefined);
   assert.deepStrictEqual(missing, []);
 });
@@ -32,7 +32,7 @@ test('i18n: dynamische Schlüsselfamilien vollständig', () => {
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
     kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
-    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'devices', 'config', 'settings', 'help', 'kiosk'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
     how_: ['1_t', '1_p', '2_t', '2_p', '3_t', '3_p'], go_pair_: [1, 2, 3, 'a1', 'a2'], help_priv_: [1, 2, 3],
     br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'],

@@ -28,6 +28,10 @@ Tokens are never stored or logged in clear text.
 * The optional webhook sends events (user ID, display name, action, rule hits) to the URL the admin configures.
 * The optional Talk, Deck and calendar integrations place names, days and rule hits into those apps, where their own permissions apply.
 
+**Coverage radar (managers only).** It derives from the bookings of the last 12 weeks how regularly each person is at work at a given
+weekday and time. That is an evaluation of behaviour: check with your works council (§ 87 (1) no. 6 BetrVG) and tell your staff.
+Nothing is stored; the result is computed when the page is opened.
+
 ## Legal basis
 
 Typically the employment relationship and the statutory duty to record working time beyond 8 hours per day and to keep the records for

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0] - 2026-12-23
+
+* **Coverage radar (managers).** New page "Coverage radar": a map of the next 4 weeks (up to 12) showing how many people will probably be working in every half hour, and where the gaps are. The next gap is named with day, time and chance. You set how many people are needed and from when to when.
+* **What if I approve this?** Every open absence request says whether approving it opens new gaps, and when. Preview it on the map, then approve it from there.
+* Evidence, not a black box: click any half hour to see, per person, on which earlier same weekdays it was booked, and who is absent. The chance of being understaffed is computed exactly (checked against all outcomes in the tests). People with fewer than 10 booked days in 12 weeks are listed, not guessed.
+* New endpoints `GET /api/coverage` and `GET /api/coverage/slot` (managers only, read only). No database change. German, English, Italian.
+
 ## [0.6.0] - 2026-12-22
 
 * **Bridge-day planner.** New page "Bridge days": it finds the best use of your remaining vacation days and shows the rate for every break ("4 days -> 10 days off"). It knows the public holidays of your state, your own working days (part-timers get other bridges), your carry-over with its expiry date and everything you already planned or requested. Drag the number of days and the year ring re-flows live.

@@ -55,6 +55,8 @@ return [
 
 		// ---- manager ------------------------------------------------------------------------------------------
 		['name' => 'team#overview', 'url' => '/api/team/overview', 'verb' => 'GET'],
+		['name' => 'coverage#index', 'url' => '/api/coverage', 'verb' => 'GET'],
+		['name' => 'coverage#slot', 'url' => '/api/coverage/slot', 'verb' => 'GET'],
 		['name' => 'presence#index', 'url' => '/api/presence', 'verb' => 'GET'],
 		['name' => 'team#person', 'url' => '/api/team/person/{uid}', 'verb' => 'GET', 'requirements' => ['uid' => '[^/]+']],
 		['name' => 'team#setTarget', 'url' => '/api/team/person/{uid}/target', 'verb' => 'PUT', 'requirements' => ['uid' => '[^/]+']],

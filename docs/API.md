@@ -410,6 +410,26 @@ Besides `weeklyMin` and `daysMask`: `remoteOk` (bool), `vacDays` (int 0–60 or 
 working days), `entryDay` / `exitDay` (`YYYY-MM-DD` or `null`, pro-rata vacation), `state` (federal state for holidays or
 `null` = company). Every change is written to the audit log (`conf.update`).
 
+### `GET /api/coverage?page=&min=&from=&to=&assume=` (since 0.7, managers only)
+Coverage radar: who will probably be working in 28 days starting today + `page` x 28 (`page` 0..2). Read only, nothing is stored.
+`min` people wanted (1..20, default 1), `from`/`to` opening time in minutes (multiples of 30, default 540/1020), `assume` comma
+separated ids of open absence requests to treat as approved (an id that is not an open request of somebody you see gives 404).
+```json
+{ "today": "2026-12-23", "page": 0, "pages": 3, "need": { "min": 2, "fromMin": 540, "toMin": 1020 },
+  "days": [ { "date": "2026-12-23", "open": true, "holiday": null, "e": [0, "... 48 half hours"], "r": [null, 100, 0], "away": 1 } ],
+  "gaps": [ { "date": "2026-12-28", "fromMin": 960, "toMin": 1020, "risk": 72 } ], "neededSlots": 304, "safeSlots": 270, "gapSlots": 12,
+  "requests": [ { "id": 7, "name": "Ben Keller", "kind": "vacation", "from": "2027-01-04", "to": "2027-01-08", "addedMin": 330,
+                  "spans": [ { "date": "2027-01-04", "fromMin": 540, "toMin": 600 } ], "counted": true, "canDecide": true, "partial": false, "assumed": false } ],
+  "counted": ["Anna Weber"], "thin": [ { "name": "New Person", "days": 3 } ], "minDays": 10, "truncated": false,
+  "history": { "from": "2026-09-30", "to": "2026-12-22" } }
+```
+`e` = expected number of people per half hour, `r` = chance in percent of fewer than `min` people (only inside the opening time on
+company working days), a gap starts at 50 %. A person is counted from 10 booked days in the last 84 days.
+
+### `GET /api/coverage/slot?date=&slot=&assume=` (since 0.7, managers only)
+The evidence for one half hour (`slot` 0..47): per person `hits` of `of` past same weekdays, the dates behind it (`past`) and why
+somebody is `away`.
+
 ### `GET /api/bridge?year=&style=&gap=&prefer=&avoid=&skip=&flex=` (since 0.6)
 Bridge-day planner: the best breaks for the caller's remaining vacation days. Always the own plan. Read only, nothing is stored;
 a break becomes a request through `POST /api/absences`.

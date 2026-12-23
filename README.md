@@ -44,6 +44,7 @@ The phone can install the app as a PWA. Its start page is `/apps/timeguardian/go
 - Clocking in without the kiosk (home office, at a customer, business trip) from the paired phone or the browser, off by default, enabled globally and per person, marked in reports and exports
 - Projects / cost centres managed by managers, optional "project required" at clock-in, project switch during the day, hours per project in month, team view and CSV
 - Time account forecast: end-of-month and end-of-year balance with a what-if (leave 30 minutes earlier every day), holidays and approved absences included
+- Coverage radar for managers: who will probably be there in the coming weeks, where the gaps are, and what approving an open absence request would do to them
 - Bridge-day planner: the most days off in a row for your remaining vacation days, for your state, your working days and your wishes; one click requests a break
 - Clock-out calculator on the phone: earliest lawful clock-out and the time the daily target is reached, live, with the breaks § 4 ArbZG requires
 - Live warnings as Nextcloud notifications (9 h 30, 5 h 45 without a break, forgotten clock-out) and a weekly report for managers
