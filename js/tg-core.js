@@ -528,6 +528,64 @@
   function csvDownloadName(prefix, ym) { return prefix + '-' + ym + '.csv'; }
   function sum(arr, f) { return arr.reduce(function (a, x) { return a + (f ? f(x) : x); }, 0); }
 
+  /* ---------- Lebenszeit-Uhr (0.9): Versprechen gegen die eigenen Buchungen ---------- */
+  function median(list) {
+    var a = list.slice().sort(function (x, y) { return x - y; }), n = a.length;
+    return !n ? null : n % 2 ? a[(n - 1) / 2] : Math.round((a[n / 2 - 1] + a[n / 2]) / 2);
+  }
+  function lifeFirst(d) { return d.blocks[0][0]; }
+  function lifeLast(d) { return d.blocks[d.blocks.length - 1][1]; }
+  /* p: { type: 'end' (Feierabend bis time) | 'start' (nicht vor time), time, days (Maske, Bit 0 = Montag), travel }.
+     Ergebnis null, wenn das Versprechen an diesem Wochentag nicht gilt. */
+  function lifeJudge(d, p) {
+    if (!(p.days >> dow(d.day) & 1)) { return null; }
+    var over = p.type === 'start' ? p.time - (lifeFirst(d) - p.travel) : lifeLast(d) + p.travel - p.time;
+    return { ok: over <= 0, over: Math.max(0, over) };
+  }
+  function lifeStats(days, p) {
+    var n = 0, kept = 0, streak = 0, best = 0, run = 0, misses = [], starts = [];
+    days.forEach(function (d) {
+      var j = lifeJudge(d, p);
+      if (!j) { return; }
+      n++;
+      if (j.ok) { kept++; run++; best = Math.max(best, run); } else { run = 0; misses.push({ day: d.day, first: lifeFirst(d), last: lifeLast(d), over: j.over }); }
+      starts.push(p.time - p.travel - (lifeLast(d) - lifeFirst(d)));
+    });
+    streak = run;
+    var better = null;
+    if (p.type !== 'start' && n >= 5 && kept < n) {
+      // spätester Beginn je Tag, der bei gleicher Anwesenheit gereicht hätte; gesucht: 9 von 10 Tagen
+      var l = starts.slice().sort(function (a, b) { return b - a; });
+      var at = Math.floor(l[Math.ceil(n * 0.9) - 1] / 5) * 5;
+      var would = l.filter(function (x) { return x >= at; }).length;
+      if (at >= 300 && would > kept) { better = { start: at, kept: would }; }
+    }
+    return { n: n, kept: kept, rate: n ? Math.floor(kept * 100 / n) : null, streak: streak, best: best, misses: misses.reverse(), better: better };
+  }
+  /* Die letzten 4 Wochen gegen die 8 Wochen davor; null, wenn dafür zu wenig gebucht ist */
+  function lifeDrift(days, today) {
+    var a = addDays(today, -28), b = addDays(today, -84);
+    var recent = days.filter(function (d) { return d.day >= a; }), before = days.filter(function (d) { return d.day >= b && d.day < a; });
+    if (recent.length < 8 || before.length < 12) { return null; }
+    var end = median(recent.map(lifeLast)), start = median(recent.map(lifeFirst));
+    return { end: end, start: start, diffEnd: end - median(before.map(lifeLast)), diffStart: start - median(before.map(lifeFirst)), n: recent.length, m: before.length };
+  }
+  /* Übliche Spanne je Wochentag (Median, ab 3 Buchungen) */
+  function lifeWeekdays(days) {
+    return [0, 1, 2, 3, 4, 5, 6].map(function (w) {
+      var l = days.filter(function (d) { return dow(d.day) === w; });
+      return { dow: w, n: l.length, first: l.length >= 3 ? median(l.map(lifeFirst)) : null, last: l.length >= 3 ? median(l.map(lifeLast)) : null };
+    });
+  }
+  /* Bogen auf dem 24-h-Zifferblatt, 0 Uhr oben, im Uhrzeigersinn */
+  function dialPoint(min, r, c) { var a = min / 1440 * 2 * Math.PI; return [Math.round((c + r * Math.sin(a)) * 100) / 100, Math.round((c - r * Math.cos(a)) * 100) / 100]; }
+  function dialArc(from, to, r, c) {
+    var len = Math.min(1439, to - from);
+    if (!(len > 0)) { return ''; }
+    var a = dialPoint(from, r, c), z = dialPoint(from + len, r, c);
+    return 'M' + a[0] + ' ' + a[1] + 'A' + r + ' ' + r + ' 0 ' + (len > 720 ? 1 : 0) + ' 1 ' + z[0] + ' ' + z[1];
+  }
+
   return {
     DAY_MS: DAY_MS, pad: pad, parseDay: parseDay, fmtDay: fmtDay, addDays: addDays, dow: dow, monday: monday, localDay: localDay, isoWeek: isoWeek,
     ymOf: ymOf, addMonths: addMonths, daysInMonth: daysInMonth, monthDays: monthDays, rangeDays: rangeDays,
@@ -542,7 +600,7 @@
     parseScanText: parseScanText, sameApp: sameApp, CODE_RE: CODE_RE, TOKEN_RE: TOKEN_RE,
     clockTz: clockTz, fmtDayShort: fmtDayShort, fmtDayLong: fmtDayLong, fmtDayMonth: fmtDayMonth, fmtMonth: fmtMonth, fmtMonthShort: fmtMonthShort, fmtDateTime: fmtDateTime,
     previewRules: previewRules, blocksOverlap: blocksOverlap,
-    elasticSolve: elasticSolve, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
+    elasticSolve: elasticSolve, median: median, lifeJudge: lifeJudge, lifeStats: lifeStats, lifeDrift: lifeDrift, lifeWeekdays: lifeWeekdays, dialPoint: dialPoint, dialArc: dialArc, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
     fixRequest: fixRequest, rollCallSummary: rollCallSummary, boardSegments: boardSegments, BOARD_ORDER: BOARD_ORDER, surchargeList: surchargeList, SURCHARGE_KEYS: SURCHARGE_KEYS, easeOutCubic: easeOutCubic, tween: tween,
     initials: initials, deviceLabelDefault: deviceLabelDefault, clampStr: clampStr, csvDownloadName: csvDownloadName, sum: sum
   };

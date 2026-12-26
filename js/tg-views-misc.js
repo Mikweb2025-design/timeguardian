@@ -309,7 +309,7 @@
   /* ================= HILFE ================= */
   views.help = { title: 'nav_help', render: function (ctx) {
     var me = ctx.me, list = h('div', { 'class': 'tg-faq' });
-    var items = [1, 2, 3, 4, 5, 6, 7, 10, 12, 11, 8, 9];
+    var items = [1, 2, 3, 4, 5, 6, 7, 13, 10, 12, 11, 8, 9];
     items.forEach(function (n) {
       if (n === 11 && !me.isChef) { return; }
       if (n === 9 && me.isChef) { return; } // Frage „Warum sehe ich die Konfiguration nicht?“ nur für Mitarbeiter

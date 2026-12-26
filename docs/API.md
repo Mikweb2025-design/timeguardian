@@ -466,6 +466,15 @@ week) to 8 (default: 0, or 1 on a free weekend day). All times are minutes after
 `kind`: `work`, `off`, `holiday`, `absence` (approved vacation, sick, trip), `flex` (approved flex day). `state`: `done`,
 `running`, `open`. `missing`: a past working day without a complete booking. The redistribution itself is computed in the browser.
 
+### `GET /api/lifeclock` (since 0.9)
+The caller's own bookings of the last 366 days for the life clock. There is no user parameter. Read only. Only completed days
+before today; days with a booking that was never closed are left out and counted in `open`. Blocks are wall clock minutes after
+local midnight of the day (more than 1440 for night shifts).
+```json
+{ "today": "2026-12-29", "from": "2025-12-28", "open": 0, "days": [ { "day": "2026-12-28", "blocks": [[480, 750], [780, 1020]] } ] }
+```
+The comparison with your own times is computed in the browser.
+
 ### `PUT /api/team/person/{uid}/vacation` (manager)
 `{"year": 2026, "carry": 3}` sets the carried-over days of a year by hand (`null` = computed again). Returns
 `{"vacation": Vacation}`; logged as `vacation.carry`.

@@ -35,6 +35,9 @@ Nothing is stored; the result is computed when the page is opened.
 **Elastic week.** Each person only sees their own week. The wishes stay in the browser and are not stored or sent; only the chosen
 frame (earliest start, latest end, daily maximum) is remembered in the browser's local storage.
 
+**Life clock.** Each person only sees their own bookings. The promises ("done by 17:00 on Tuesdays", their names and travel
+time) are stored in the browser's local storage only. They are never sent to the server and nobody else can read them.
+
 ## Legal basis
 
 Typically the employment relationship and the statutory duty to record working time beyond 8 hours per day and to keep the records for

@@ -209,6 +209,8 @@ const server = http.createServer(async (req, res) => {
     if (uid === 'boss' || uid === 'anna') { sc.night25 += 135; sc.sunday += 270; sc.night40 += 45; }
     return send(res, 200, Object.assign({ ym, from: ym + '-01', to: ym + '-' + pad(core.daysInMonth(ym)) }, pr, { byProject: Object.keys(bp).map((k) => ({ project: k || null, netMin: bp[k] })), surcharges: sc })); }
   if (api === '/account') return send(res, 200, accOf(uid));
+  if (api === '/lifeclock') { const by = {}; S.entries.filter((e) => e.uid === uid && e.day < t0 && e.endMin !== null).forEach((e) => { (by[e.day] = by[e.day] || []).push([e.startMin, e.endMin]); });
+    return send(res, 200, { today: t0, from: core.addDays(t0, -366), open: 0, days: Object.keys(by).sort().map((d) => ({ day: d, blocks: by[d] })) }); }
   if (api === '/forecast') {
     const year = q.get('horizon') === 'year', dl = Math.max(-240, Math.min(240, +(q.get('dailyDeltaMin') || 0)));
     const from = t0, to = year ? t0.slice(0, 4) + '-12-31' : t0.slice(0, 7) + '-' + pad(core.daysInMonth(t0.slice(0, 7)));

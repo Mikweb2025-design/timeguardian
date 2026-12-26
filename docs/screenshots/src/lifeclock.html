@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>TimeGuardian life clock</title>
+<!-- Rings and numbers are what the app computes for a synthetic test account (6 months up to 25 December 2026, promise "done by 17:30", Monday to Friday). -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1600px;height:900px;overflow:hidden;background:#06101f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;color:#eaf4ff}
+.stage{position:relative;width:1600px;height:900px;background:radial-gradient(900px 900px at 62% 50%,#16336b 0%,transparent 62%),radial-gradient(900px 600px at 0% 100%,#0d3a55 0%,transparent 60%),#06101f}
+h1{position:absolute;left:72px;top:70px;font-size:70px;line-height:1.05;font-weight:850;letter-spacing:-.04em;background:linear-gradient(95deg,#fff 5%,#c4b5fd 55%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:8px}
+.sub{position:absolute;left:76px;top:358px;width:400px;font-size:24px;line-height:1.45;color:#a8c9ee}.sub b{color:#fff}
+.priv{position:absolute;left:76px;top:810px;font-size:19px;color:#99f6e4;font-weight:650}
+svg{position:absolute;left:492px;top:28px}
+.card{position:absolute;right:56px;width:262px;padding:24px 26px;border-radius:22px;background:rgba(3,12,26,.72);border:1px solid rgba(255,255,255,.13);box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.card small{display:block;font-size:17px;font-weight:700;color:#5eead4}.card b{display:block;font-size:40px;font-weight:850;letter-spacing:-.03em;margin:4px 0}.card span{font-size:18px;line-height:1.4;color:#a8c9ee;display:block}
+.card.o small{color:#ff9d45}
+.legend{position:absolute;left:1280px;top:724px;display:flex;flex-direction:column;gap:12px;font-size:19px;font-weight:650}
+.legend div{display:flex;align-items:center;gap:12px}.legend i{width:18px;height:12px;border-radius:4px}
+</style></head><body><div class="stage">
+<h1>Did your<br>evening stay<br>yours?</h1>
+<p class="sub"><b>Life clock:</b> every working day is a ring on a 24-hour dial. Say when your time should begin and see the days when work reached into it.<br><br>School run, training, dinner together.</p>
+<svg id="s" width="760" height="844" viewBox="-14 -34 588 628"></svg>
+<div class="card" style="top:82px"><small>Done by 17:30</small><b>99 of 118</b><span>working days in the last 6 months</span></div>
+<div class="card o" style="top:298px"><small>Creeping later</small><b>+31 min</b><span>finishing time, last 4 weeks against the 8 before</span></div>
+<div class="card" style="top:516px"><small>Only for you</small><span style="margin-top:8px">Your promises stay in your browser. No manager sees them.</span></div>
+<div class="legend"><div><i style="background:#4aa3ff"></i>Work</div><div><i style="background:#ff9d45"></i>Work in your time</div><div><i style="background:#1f6f70"></i>Your time</div></div>
+<div class="priv">Computed from your own bookings</div>
+</div>
+<script>
+var D=[[0,[[518,1059],[1200,1306]]],[2,[[513,987]]],[3,[[519,1000]]],[0,[[458,1023]]],[1,[[505,1045]]],[2,[[470,963]]],[4,[[460,916]]],[0,[[505,1103]]],[2,[[488,1032]]],[3,[[494,962]]],[4,[[475,980]]],[0,[[520,1061]]],[1,[[467,982]]],[2,[[463,973]]],[3,[[462,935]]],[4,[[518,976]]],[0,[[487,1017]]],[1,[[451,983]]],[2,[[524,1067]]],[4,[[489,980]]],[0,[[506,1068]]],[1,[[456,1093]]],[2,[[467,999]]],[3,[[491,1015]]],[4,[[472,862]]],[0,[[473,1043]]],[1,[[472,1015]]],[2,[[494,1031]]],[3,[[510,979]]],[4,[[513,909]]],[0,[[462,973]]],[1,[[485,1029]]],[3,[[477,962]]],[4,[[504,954]]],[0,[[494,1156]]],[1,[[466,1021]]],[2,[[455,974]]],[3,[[486,1037]]],[4,[[481,872]]],[0,[[498,985]]],[1,[[446,914]]],[2,[[464,1012]]],[3,[[483,1017]]],[4,[[505,967]]],[0,[[503,1032]]],[1,[[461,982]]],[2,[[483,978]]],[3,[[522,1070]]],[4,[[485,894]]],[0,[[474,986]]],[1,[[509,1019]]],[2,[[501,1104]]],[3,[[504,1017]]],[4,[[483,903]]],[1,[[458,1002]]],[2,[[465,1121]]],[3,[[511,983]]],[4,[[472,1087]]],[1,[[482,954]]],[2,[[455,948]]],[3,[[500,1014]]],[4,[[463,866]]],[0,[[478,980]]],[1,[[455,937]]],[2,[[465,1000]]],[3,[[486,1016]]],[4,[[524,1010]]],[1,[[480,1105]]],[2,[[487,994]]],[3,[[494,1034]]],[4,[[517,977]]],[0,[[481,1011]]],[1,[[489,956]]],[2,[[525,992],[1200,1289]]],[3,[[492,961]]],[4,[[497,982]]],[0,[[475,1019]]],[1,[[462,1021]]],[2,[[515,1015]]],[3,[[474,1007]]],[4,[[470,924]]],[0,[[466,1013]]],[1,[[489,967]]],[2,[[504,1050]]],[3,[[504,985]]],[4,[[483,888]]],[0,[[474,971]]],[1,[[491,1055]]],[2,[[476,1117]]],[3,[[510,989]]],[4,[[510,979]]],[0,[[478,955]]],[2,[[525,1013]]],[3,[[473,1013]]],[4,[[515,947]]],[0,[[485,952]]],[1,[[482,964]]],[2,[[503,1009]]],[3,[[469,944]]],[4,[[474,998]]],[0,[[517,1013]]],[1,[[466,975]]],[3,[[499,1023]]],[4,[[517,952]]],[0,[[485,1072]]],[1,[[490,1044]]],[2,[[468,993]]],[3,[[502,1075]]],[4,[[460,882]]],[0,[[503,1013]]],[1,[[473,1042]]],[2,[[517,1060]]],[3,[[465,1038]]],[4,[[524,1031]]],[0,[[501,1077]]],[1,[[463,1036]]],[2,[[460,962]]],[4,[[475,964]]]],T=1050,C=280,R0=92,R1=250,s=document.getElementById('s');
+function el(t,a,txt){var e=document.createElementNS('http://www.w3.org/2000/svg',t);for(var k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;s.appendChild(e);return e}
+function pt(m,r){var a=m/1440*2*Math.PI;return [C+r*Math.sin(a),C-r*Math.cos(a)]}
+function arc(f,t,r){var a=pt(f,r),z=pt(t,r);return 'M'+a+'A'+r+' '+r+' 0 '+(t-f>720?1:0)+' 1 '+z}
+var mid=(R0+R1)/2;
+el('circle',{cx:C,cy:C,r:mid,fill:'none',stroke:'rgba(255,255,255,.05)','stroke-width':R1-R0+14});
+el('path',{d:arc(T,1440,mid),fill:'none',stroke:'rgba(45,212,191,.22)','stroke-width':R1-R0+14});
+for(var m=0;m<1440;m+=60){var big=m%180==0,a=pt(m,R1+10),z=pt(m,R1+(big?19:14));el('line',{x1:a[0],y1:a[1],x2:z[0],y2:z[1],stroke:'#4d6a92','stroke-width':1.5});if(big){var q=pt(m,R1+32);el('text',{x:q[0],y:q[1]+5,fill:'#9db8dc','font-size':14,'font-weight':700,'text-anchor':'middle'},('0'+m/60).slice(-2))}}
+var step=(R1-R0)/D.length;
+function mix(k){var a=[167,110,250],b=[74,163,255];return 'rgb('+a.map(function(v,i){return Math.round(v+(b[i]-v)*k)})+')'}
+D.forEach(function(d,i){var r=R0+step*(i+.5),col=mix(i/(D.length-1));d[1].forEach(function(b){var cut=d[0]<5?Math.min(b[1],Math.max(b[0],T)):b[1];
+ if(cut>b[0])el('path',{d:arc(b[0],cut,r),fill:'none',stroke:col,'stroke-width':step*1.02});
+ if(b[1]>cut)el('path',{d:arc(cut,b[1],r),fill:'none',stroke:'#ff9d45','stroke-width':Math.max(1.8,step)})})});
+var h=pt(T,R0-8),j=pt(T,R1+12);el('line',{x1:h[0],y1:h[1],x2:j[0],y2:j[1],stroke:'#5eead4','stroke-width':3,'stroke-linecap':'round'});
+el('text',{x:C,y:C-26,fill:'#a8c9ee','font-size':17,'font-weight':650,'text-anchor':'middle'},'Kept');
+el('text',{x:C,y:C+20,fill:'#fff','font-size':48,'font-weight':850,'text-anchor':'middle','letter-spacing':-1.5},'83 %');
+el('text',{x:C,y:C+46,fill:'#a8c9ee','font-size':13,'text-anchor':'middle'},'of your days');
+</script></body></html>

@@ -24,7 +24,7 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
   const used = new Set();
   sources.forEach((s) => { const re = /\bt\('([a-z0-9_]+)'(?!\s*\+)/g; let m; while ((m = re.exec(s))) used.add(m[1]); });
   const fm = /FIELD_MSG = \{([^}]*)\}/.exec(sources.join('\n')); if (fm) { fm[1].replace(/'(f_[a-z_]+)'/g, (a, k) => used.add(k)); }
-  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
+  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_lifeclock', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
   const missing = [...used].filter((k) => i18n.dict.de[k] === undefined);
   assert.deepStrictEqual(missing, []);
 });
@@ -32,11 +32,11 @@ test('i18n: dynamische Schlüsselfamilien vollständig', () => {
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
     kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
-    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'lifeclock', 'devices', 'config', 'settings', 'help', 'kiosk'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
     how_: ['1_t', '1_p', '2_t', '2_p', '3_t', '3_p'], go_pair_: [1, 2, 3, 'a1', 'a2'], help_priv_: [1, 2, 3],
-    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'], el_take_: [0, 1, 2], el_l_: ['work', 'extra', 'free', 'ghost', 'done'],
-    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
+    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'], el_take_: [0, 1, 2], lc_range_: [0, 1, 2], lc_l_: ['work', 'miss', 'zone', 'other'], el_l_: ['work', 'extra', 'free', 'ghost', 'done'],
+    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
   Object.keys(fam).forEach((p) => fam[p].forEach((s) => assert.ok(i18n.dict.de[p + s], p + s)));
 });
 test('i18n: Parameter-Ersetzung und Fallback', () => {
@@ -131,6 +131,45 @@ test('Elastisch: Zufallswochen halten immer alle Grenzen', () => {
     });
     assert.strictEqual(r.total - r.target, r.over - r.short);
   }
+});
+
+/* ---- 0.9: Lebenszeit-Uhr ---- */
+const lcDay = (day, a, b) => ({ day, blocks: [[a, b]] });
+const lcEnd = { type: 'end', time: 1020, days: 31, travel: 0 };
+test('Lebenszeit: leer, ein Tag, genau auf die Minute', () => {
+  const e = core.lifeStats([], lcEnd); assert.deepStrictEqual([e.n, e.rate, e.streak, e.better, e.misses], [0, null, 0, null, []]);
+  const one = core.lifeStats([lcDay('2026-12-28', 480, 1020)], lcEnd); assert.deepStrictEqual([one.n, one.kept, one.rate], [1, 1, 100]);
+  assert.deepStrictEqual(core.lifeJudge(lcDay('2026-12-28', 480, 1021), lcEnd), { ok: false, over: 1 });
+  assert.strictEqual(core.lifeJudge(lcDay('2027-01-02', 480, 1200), lcEnd), null, 'Samstag zählt nicht');
+});
+test('Lebenszeit: Wegzeit, Arbeitsbeginn, Nachtschicht', () => {
+  assert.strictEqual(core.lifeJudge(lcDay('2026-12-28', 480, 1000), Object.assign({}, lcEnd, { travel: 30 })).over, 10);
+  const p = { type: 'start', time: 510, days: 127, travel: 15 };
+  assert.deepStrictEqual(core.lifeJudge(lcDay('2026-12-28', 500, 900), p), { ok: false, over: 25 });
+  assert.strictEqual(core.lifeJudge(lcDay('2026-12-28', 525, 900), p).ok, true);
+  assert.strictEqual(core.lifeJudge(lcDay('2026-12-28', 1320, 1800), lcEnd).over, 780);
+});
+test('Lebenszeit: Serie, Fehltage neueste zuerst, nie 100 % bei einem Fehltag', () => {
+  const days = []; for (let i = 0; i < 280; i++) days.push(lcDay(core.addDays('2026-03-02', i), 480, i === 0 ? 1100 : 1000));
+  const r = core.lifeStats(days, lcEnd); assert.strictEqual(r.rate, 99); assert.strictEqual(r.streak, r.n - 1); assert.strictEqual(r.misses[0].day, '2026-03-02');
+});
+test('Lebenszeit: früherer Beginn deckt 9 von 10 Tagen, sonst kein Vorschlag', () => {
+  const days = []; for (let i = 0; i < 10; i++) days.push(lcDay(core.addDays('2026-12-07', i < 5 ? i : i + 2), 540, 1050 + (i === 9 ? 300 : i)));
+  const r = core.lifeStats(days, lcEnd); assert.strictEqual(r.kept, 0); assert.deepStrictEqual(r.better, { start: 500, kept: 9 });
+  assert.ok(r.better.start + (days[8].blocks[0][1] - 540) <= 1020);
+  assert.strictEqual(core.lifeStats(days, { type: 'start', time: 600, days: 31, travel: 0 }).better, null);
+});
+test('Lebenszeit: Drift nur mit genug Daten, Wochentage ab 3 Buchungen', () => {
+  assert.strictEqual(core.lifeDrift([lcDay('2026-12-28', 480, 1000)], '2027-01-05'), null);
+  const days = []; for (let i = 84; i >= 1; i--) { const d = core.addDays('2027-01-10', -i); if (core.dow(d) < 5) days.push(lcDay(d, 480, i <= 28 ? 1040 : 1000)); }
+  const r = core.lifeDrift(days, '2027-01-10'); assert.deepStrictEqual([r.diffEnd, r.diffStart, r.end], [40, 0, 1040]);
+  const w = core.lifeWeekdays(days.slice(0, 2).concat(days.slice(5, 6)));
+  assert.strictEqual(w.length, 7); assert.ok(w.every((x) => x.n >= 3 || x.first === null));
+  assert.strictEqual(core.median([]), null); assert.strictEqual(core.median([5, 1]), 3);
+});
+test('Lebenszeit: Zifferblatt – 0 Uhr oben, 6 Uhr rechts, große Bögen', () => {
+  assert.deepStrictEqual(core.dialPoint(0, 100, 200), [200, 100]); assert.deepStrictEqual(core.dialPoint(360, 100, 200), [300, 200]);
+  assert.strictEqual(core.dialArc(600, 600, 100, 200), ''); assert.ok(core.dialArc(0, 900, 100, 200).includes(' 0 1 1 ')); assert.ok(core.dialArc(1320, 1800, 100, 200).includes(' 0 0 1 '));
 });
 
 /* ---- Zeit ---- */

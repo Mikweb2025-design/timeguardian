@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0] - 2026-12-26
+
+* **Life clock (everyone).** New page "Life clock": every completed working day is a ring on a 24-hour dial, the newest outside. Say what matters to you ("done by 17:00 on Tuesdays, 20 min travel", "no work before 8:30") and the dial shows how often your time stayed yours; work that reached into it lights up.
+* Traceable: point at a ring (or use the arrow keys) to see the day, and open it in the week view. The missed days are listed with the minutes.
+* Useful: if starting earlier would have helped, it says at what time and on how many of the days, with the same hours at work. It also says whether your finishing time has slipped later (last 4 weeks against the 8 before). Too little data is called too little.
+* Only for you: the promises stay in the browser and are never sent. New endpoint `GET /api/lifeclock` (own bookings only, read only). No database change. German, English, Italian.
+
 ## [0.8.0] - 2026-12-23
 
 * **Elastic week (everyone).** New page "Elastic week": drag the end of a day to where you need it and the other working days of the week stretch to make up for it, live. Titles say it plainly ("Thursday you can leave at 14:00"). Free afternoons and late starts are one tap, a whole day off too.
