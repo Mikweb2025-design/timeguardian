@@ -214,4 +214,12 @@ final class Validator {
 		$l = Sanitize::text($v ?? '', 64);
 		return $l === '' ? 'Phone' : $l;
 	}
+
+	/** overtime carried into a year in minutes, may be negative (at most 2000 h either way); null = invalid */
+	public static function overtimeCarry(mixed $v): ?int {
+		if (is_string($v) && preg_match('/^-?[0-9]{1,6}$/', $v) === 1) {
+			$v = (int)$v;
+		}
+		return is_int($v) && abs($v) <= 120000 ? $v : null;
+	}
 }

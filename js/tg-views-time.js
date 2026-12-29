@@ -459,7 +459,8 @@
       wrap.appendChild(h('section', { 'class': 'tg-card tg-balance tg-balance--' + (bal < 0 ? 'neg' : 'pos') },
         h('div', { 'class': 'tg-balance__l' }, t('balance')), ui.countUp(h('div', { 'class': 'tg-balance__v' }), bal, F.sgn, 1100),
         balanceMeter(bal),
-        h('div', { 'class': 'tg-muted' }, t('balance_asof', { date: a.asOf ? F.dayLong(a.asOf) : '–' }) + (a.since ? ' · ' + t('balance_since', { date: F.day(a.since) }) : '')),
+        h('div', { 'class': 'tg-muted' }, t('balance_asof', { date: a.asOf ? F.dayLong(a.asOf) : '–' }) + (a.since ? ' · ' + t('balance_since', { date: F.day(a.carry && a.carry.day > a.since ? a.carry.day : a.since) }) : '')),
+        a.carry ? h('div', { 'class': 'tg-muted' }, t('ot_carry_incl', { year: String(a.carry.year), time: F.sgn(a.carry.minutes) })) : null,
         h('p', { 'class': 'tg-hint' }, t('balance_explain'))));
       var sp = a.split && a.split.enabled ? a.split : null;
       if (sp) {
@@ -482,7 +483,7 @@
             : [];
         };
         var rows = hist.slice().reverse().map(function (r) {
-          return { cells: [{ node: h('b', null, core.fmtMonth(r.ym, TG.i18n.lang())) }, F.hm(r.sollMin), F.hm(r.istMin), r.creditMin ? F.hm(r.creditMin) : '–', { node: h('span', { 'class': r.deltaMin < 0 ? 'tg-neg' : r.deltaMin > 0 ? 'tg-pos' : '' }, F.sgn(r.deltaMin)) }].concat(splitRows(r), [{ node: h('b', null, F.sgn(r.balanceMin)) }]) };
+          return { cells: [{ node: h('span', null, h('b', null, core.fmtMonth(r.ym, TG.i18n.lang())), r.carryMin != null ? h('div', { 'class': 'tg-muted' }, t('ot_carry_row', { time: F.sgn(r.carryMin) })) : null) }, F.hm(r.sollMin), F.hm(r.istMin), r.creditMin ? F.hm(r.creditMin) : '–', { node: h('span', { 'class': r.deltaMin < 0 ? 'tg-neg' : r.deltaMin > 0 ? 'tg-pos' : '' }, F.sgn(r.deltaMin)) }].concat(splitRows(r), [{ node: h('b', null, F.sgn(r.balanceMin)) }]) };
         });
         wrap.appendChild(M.card(t('months'), table([[t('col_month')], [t('col_soll')], [t('col_ist')], [t('col_credit')], [t('col_delta')]].concat(splitHead, [[t('balance')]]), rows), null, 'tg-section--table'));
       }

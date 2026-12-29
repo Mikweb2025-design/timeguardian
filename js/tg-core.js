@@ -87,6 +87,14 @@
     var m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(s == null ? '' : s).trim());
     return m ? +m[1] * 60 + +m[2] : null;
   }
+  // Stundenzahl mit Vorzeichen -> Minuten: "12:30", "-3:15", "12,5", "+40" (oder null)
+  function parseHours(s) {
+    s = String(s == null ? '' : s).replace(/\s*h$/i, '').replace(/\s+/g, '').replace(/^[\u2212\u2013]/, '-');
+    var m = /^([+-]?)(\d{1,4})(?::([0-5]\d)|[.,](\d{1,2}))?$/.exec(s);
+    if (!m) { return null; }
+    var min = +m[2] * 60 + (m[3] ? +m[3] : m[4] ? Math.round(+('0.' + m[4]) * 60) : 0);
+    return m[1] === '-' && min ? -min : min;
+  }
   function clockOf(min) { min = toInt(min); return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
   function isoToLocalClock(iso) {
     var d = new Date(iso);
@@ -589,7 +597,7 @@
   return {
     DAY_MS: DAY_MS, pad: pad, parseDay: parseDay, fmtDay: fmtDay, addDays: addDays, dow: dow, monday: monday, localDay: localDay, isoWeek: isoWeek,
     ymOf: ymOf, addMonths: addMonths, daysInMonth: daysInMonth, monthDays: monthDays, rangeDays: rangeDays,
-    fmtHM: fmtHM, fmtClockDur: fmtClockDur, fmtH: fmtH, fmtSigned: fmtSigned, fmtSignedHM: fmtSignedHM, parseClock: parseClock, clockOf: clockOf,
+    fmtHM: fmtHM, fmtClockDur: fmtClockDur, fmtH: fmtH, fmtSigned: fmtSigned, fmtSignedHM: fmtSignedHM, parseClock: parseClock, parseHours: parseHours, clockOf: clockOf,
     isoToLocalClock: isoToLocalClock, isoToLocalDay: isoToLocalDay, localToIso: localToIso,
     entryMinutes: entryMinutes, liveNet: liveNet, sinceMinutes: sinceMinutes, fmtStopwatch: fmtStopwatch,
     stateInfo: stateInfo, skewOf: skewOf, LONG_PAUSE_MIN: LONG_PAUSE_MIN, LONG_WORK_MIN: LONG_WORK_MIN,

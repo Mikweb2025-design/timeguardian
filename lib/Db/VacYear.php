@@ -10,7 +10,7 @@ namespace OCA\TimeGuardian\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * Manual correction of the vacation carry-over of one person for one year.
+ * Carry-over of one person into one year, set by a manager: vacation days (carry) and overtime minutes (otCarry).
  *
  * @method ?string getUid()
  * @method void setUid(?string $uid)
@@ -18,6 +18,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setYear(?int $year)
  * @method ?int getCarry()
  * @method void setCarry(?int $carry)
+ * @method ?int getOtCarry()
+ * @method void setOtCarry(?int $otCarry)
  * @method ?string getUpdatedBy()
  * @method void setUpdatedBy(?string $updatedBy)
  * @method ?int getUpdatedAt()
@@ -27,6 +29,7 @@ class VacYear extends Entity {
 	protected ?string $uid = null;
 	protected ?int $year = null;
 	protected ?int $carry = null;
+	protected ?int $otCarry = null;
 	protected ?string $updatedBy = null;
 	protected ?int $updatedAt = null;
 
@@ -34,6 +37,7 @@ class VacYear extends Entity {
 		$this->addType('uid', 'string');
 		$this->addType('year', 'integer');
 		$this->addType('carry', 'integer');
+		$this->addType('otCarry', 'integer');
 		$this->addType('updatedBy', 'string');
 		$this->addType('updatedAt', 'integer');
 	}

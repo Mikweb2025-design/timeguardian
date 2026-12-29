@@ -109,7 +109,7 @@ final class PackageTest extends TestCase {
 
 	public function testNoForbiddenReferencesInThePackage(): void {
 		$bad = [implode('', ['dan', 'iele']), implode('', ['mich', 'elin']), implode('', ['mik', 'web'])];
-		$skip = ['SPEC.md', '.git', 'README.md'];
+		$skip = ['SPEC.md', '.git', 'README.md', '.github', 'bin/appstore.sh']; // the last two are not packed
 		$it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root(), \FilesystemIterator::SKIP_DOTS));
 		$n = 0;
 		foreach ($it as $f) {

@@ -12,6 +12,7 @@ use OCA\TimeGuardian\Service\AccessService;
 use OCA\TimeGuardian\Service\AuditService;
 use OCA\TimeGuardian\Service\ConfigService;
 use OCA\TimeGuardian\Service\ExportService;
+use OCA\TimeGuardian\Service\OvertimeService;
 use OCA\TimeGuardian\Service\ReportService;
 use OCA\TimeGuardian\Service\UserConfService;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -31,6 +32,7 @@ class TeamController extends BaseController {
 		private ExportService $exports,
 		private AuditService $auditService,
 		private ConfigService $config,
+		private OvertimeService $overtime,
 	) {
 		parent::__construct($request, $access, $userConf, $logger);
 	}
@@ -51,6 +53,23 @@ class TeamController extends BaseController {
 				$r['conf']['payrollNo'] = $this->config->payrollNo($uid);
 			}
 			return $r;
+		});
+	}
+
+	/** overtime carried into a year: {year, minutes}, minutes null = not set */
+	#[NoAdminRequired]
+	public function setOvertimeCarry(string $uid): Response {
+		return $this->run(function () use ($uid) {
+			$actor = $this->access->requireChef();
+			if (!$this->access->policy()->canSetTarget($actor, $uid)) {
+				throw new TgException('not_found');
+			}
+			$p = $this->body();
+			if (!array_key_exists('minutes', $p)) {
+				throw new TgException('validation', ['otCarry']);
+			}
+			$this->overtime->setCarry($actor, $uid, $p['year'] ?? null, $p['minutes']);
+			return ['overtimeCarry' => $this->overtime->view($uid), 'account' => $this->reports->account($uid)];
 		});
 	}
 

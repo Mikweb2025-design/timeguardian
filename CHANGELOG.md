@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0] - 2026-12-29
+
+* **Überstunden-Übertrag je Person.** Chefs tragen unter *Team → Person* ein, wie viele Überstunden jemand ins laufende oder nächste Jahr mitnimmt (`12:30`, `12,5` oder `-4:15` für Minusstunden). Der Wert ist der Startsaldo des Zeitkontos am 1. Januar und ersetzt alles, was vorher gezählt wurde. So lässt sich die App zum Jahreswechsel mit den vorhandenen Überstunden einführen. Ohne Eintrag läuft der Saldo wie bisher automatisch weiter.
+* Der Übertrag lässt sich schon im alten Jahr eintragen und wirkt erst ab dem 1. Januar. Er zählt in Zeitkonto, Prognose, Team-Übersicht, Stundenzettel und Lohn-CSV; ältere Monate behalten ihren Saldo. Bei aktiver Überstunden-Aufteilung geht er ganz aufs Ausgleichskonto, die Auszahlungssumme beginnt neu.
+* Die Seite „Zeitkonto“ zeigt den Übertrag oben und im Monat, in dem er gilt. Jede Änderung steht im Änderungsprotokoll.
+* Neuer Endpunkt `PUT /api/team/person/{uid}/overtime`; `GET /api/account` liefert zusätzlich `carry`. Eine neue, leere Datenbankspalte. Deutsch, Englisch, Italienisch.
+
 ## [0.10.0] - 2026-12-29
 
 * **Überstunden-Aufteilung (opt-in).** Überstunden werden ab jetzt automatisch aufgeteilt: jeder Monat mit Plus wird nach dem eingestellten Anteil geteilt, z. B. 25 % Ausgleichskonto und 75 % Auszahlung. Minusstunden mindern das Ausgleichskonto, ausgezahlt wird nie etwas Negatives. Der Anteil ist frei wählbar von 0 bis 100 % und steht standardmäßig auf 25 %; die Aufteilung ist aus (der ganze Saldo bleibt im Zeitkonto) und wird in der Konfiguration aktiviert.

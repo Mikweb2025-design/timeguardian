@@ -76,25 +76,46 @@ final class Balance {
 	 * the payout is never negative. The total balance (balanceMin) always equals account + payout.
 	 * The split is applied to the whole history since $since, not just the displayed last 12 months.
 	 *
+	 * Openings: overtime carried into a year by a manager. On that day (always a 1 January) the balance starts again
+	 * from the given minutes, whatever was counted before; the history before it stays. With the split on, the whole
+	 * opening is on the Ausgleichskonto and the payout total starts at 0. An opening after $through counts already
+	 * (on 1 January the account ends on 31 December), so pass only openings that are in force.
+	 *
 	 * @param array<string,int> $netByDay
 	 * @param list<array{id:int,kind:string,fromDay:string,toDay:string}> $absences approved
-	 * @return array{balanceMin:int,asOf:string,since:string,history:list<array>,split:array{enabled:bool,accountPct:int,accountBalanceMin:int,payoutTotalMin:int}}
+	 * @param array<string,int> $openings day => minutes
+	 * @return array{balanceMin:int,asOf:string,since:string,carry:?array{year:int,day:string,minutes:int},history:list<array>,split:array{enabled:bool,accountPct:int,accountBalanceMin:int,payoutTotalMin:int}}
 	 */
-	public static function account(string $since, string $through, int $weeklyMin, int $mask, string $state, array $netByDay, array $absences, bool $split = false, int $accountPct = 25): array {
+	public static function account(string $since, string $through, int $weeklyMin, int $mask, string $state, array $netByDay, array $absences, bool $split = false, int $accountPct = 25, array $openings = []): array {
+		ksort($openings);
+		$last = array_key_last($openings);
+		$carry = $last === null ? null : ['year' => (int)substr($last, 0, 4), 'day' => $last, 'minutes' => $openings[$last]];
 		if ($through < $since) {
-			return ['balanceMin' => 0, 'asOf' => $through, 'since' => $since, 'history' => [], 'split' => ['enabled' => $split, 'accountPct' => $accountPct, 'accountBalanceMin' => 0, 'payoutTotalMin' => 0]];
+			$open = $carry['minutes'] ?? 0;
+			return ['balanceMin' => $open, 'asOf' => max($through, $last ?? $through), 'since' => $since, 'carry' => $carry, 'history' => [], 'split' => ['enabled' => $split, 'accountPct' => $accountPct, 'accountBalanceMin' => $open, 'payoutTotalMin' => 0]];
 		}
 		$hol = Holidays::inRange($since, $through, $state);
 		$abs = self::expandAbsences($absences, $since, $through);
 		$months = [];
 		$bal = 0;
+		// openings per month; those before the first day are in force from the start
+		$openByMonth = [];
+		foreach ($openings as $day => $min) {
+			if ($day <= $through) {
+				$openByMonth[substr(max($day, $since), 0, 7)] = $min;
+			}
+		}
 		for ($d = $since; $d <= $through; $d = Dates::add($d, 1)) {
 			$x = self::day($d, $weeklyMin, $mask, $hol, $abs[$d] ?? null, $netByDay[$d] ?? 0);
-			$bal += $x['deltaMin'];
 			$ym = substr($d, 0, 7);
 			if (!isset($months[$ym])) {
 				$months[$ym] = ['ym' => $ym, 'sollMin' => 0, 'istMin' => 0, 'creditMin' => 0, 'deltaMin' => 0, 'balanceMin' => 0];
+				if (isset($openByMonth[$ym])) {
+					$bal = $openByMonth[$ym];
+					$months[$ym]['carryMin'] = $bal;
+				}
 			}
+			$bal += $x['deltaMin'];
 			$months[$ym]['sollMin'] += $x['sollMin'];
 			$months[$ym]['istMin'] += $x['netMin'];
 			$months[$ym]['creditMin'] += $x['creditMin'];
@@ -106,6 +127,10 @@ final class Balance {
 		if ($split) {
 			$pct = max(0, min(100, $accountPct));
 			foreach ($months as &$m) {
+				if (isset($m['carryMin'])) {
+					$acc = $m['carryMin'];
+					$payout = 0;
+				}
 				if ($m['deltaMin'] > 0) {
 					$accPart = (int)round($m['deltaMin'] * $pct / 100);
 					$payoutPart = $m['deltaMin'] - $accPart;
@@ -124,7 +149,13 @@ final class Balance {
 		} else {
 			$acc = $bal;
 		}
-		$out = ['balanceMin' => $bal, 'asOf' => $through, 'since' => $since, 'history' => array_slice(array_values($months), -12)];
+		$asOf = $through;
+		if ($carry !== null && $carry['day'] > $through) {
+			$bal = $acc = $carry['minutes'];
+			$payout = 0;
+			$asOf = $carry['day'];
+		}
+		$out = ['balanceMin' => $bal, 'asOf' => $asOf, 'since' => $since, 'carry' => $carry, 'history' => array_slice(array_values($months), -12)];
 		$out['split'] = ['enabled' => $split, 'accountPct' => $split ? max(0, min(100, $accountPct)) : $accountPct, 'accountBalanceMin' => $acc, 'payoutTotalMin' => $payout];
 		return $out;
 	}

@@ -39,6 +39,7 @@ class ReportService {
 		private ProjectService $projects,
 		private VacationService $vacation,
 		private SignoffService $signoffs,
+		private OvertimeService $overtime,
 		private ITimeFactory $time,
 	) {
 	}
@@ -125,19 +126,20 @@ class ReportService {
 	}
 
 	public function account(string $uid): array {
-		return $this->accountThrough($uid, Dates::add($this->today(), -1));
+		return $this->accountThrough($uid, $this->today());
 	}
 
-	/** running balance up to and including $through (capped at yesterday) */
+	/** running balance up to and including $through (capped at yesterday); a carry-over counts from its 1 January on, that day included */
 	public function accountThrough(string $uid, string $through): array {
 		$today = $this->today();
+		$openings = $this->overtime->openings($uid, min($through, $today));
 		$through = min($through, Dates::add($today, -1));
 		$floor = Dates::add($today, -$this->config->retentionDays());
 		$first = $this->entries->firstDay($uid);
 		$since = $first === null ? $today : max($first, $floor);
 		$conf = $this->userConf->get($uid);
 		$net = Report::netByDay(array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $since, $through)));
-		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->userConf->stateOf($uid), $net, $this->approved($uid, $since, $through), $this->config->overtimeSplit(), $this->config->overtimeAccountPct());
+		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->userConf->stateOf($uid), $net, $this->approved($uid, $since, $through), $this->config->overtimeSplit(), $this->config->overtimeAccountPct(), $openings);
 		return $a;
 	}
 
@@ -303,6 +305,7 @@ class ReportService {
 			'conf' => ['weeklyMin' => $conf['weeklyMin'], 'daysMask' => $conf['daysMask'], 'remoteOk' => $conf['remoteOk'], 'vacDays' => $conf['vacDays'],
 				'entryDay' => $conf['entryDay'], 'exitDay' => $conf['exitDay'], 'state' => $conf['state']],
 			'vacation' => $this->vacation->account($target),
+			'overtimeCarry' => $this->overtime->view($target),
 		];
 	}
 

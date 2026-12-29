@@ -194,7 +194,7 @@ textarea.tg-input { min-height: 78px; resize: vertical; }
 .tg-person--working { border-color: color-mix(in srgb, var(--tg-ok) 50%, var(--tg-border)); background: var(--tg-ok-bg); } .tg-person--working .tg-person__s { color: var(--tg-ok); font-weight: 600; }
 .tg-person--pause { border-color: color-mix(in srgb, var(--tg-warn) 50%, var(--tg-border)); background: var(--tg-warn-bg); }
 .tg-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: var(--tg-primary); color: var(--tg-primary-text); font-weight: 700; font-size: 14px; flex: none; }
-.tg-persondlg h3 { margin: 18px 0 8px; font-size: 15px; } .tg-targetform { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--tg-border); }
+.tg-persondlg h3 { margin: 18px 0 8px; font-size: 15px; } .tg-targetform { margin: 14px 0; padding-top: 4px; border-top: 1px solid var(--tg-border); }
 
 /* ---------- Ringe, Fortschritt ---------- */
 .tg-ring { display: block; }

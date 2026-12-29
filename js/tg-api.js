@@ -157,6 +157,7 @@
     elastic: function (week) { return request('GET', '/api/elastic', { query: { week: week }, device: 'never' }); },
     lifeclock: function () { return request('GET', '/api/lifeclock', { device: 'never' }); },
     bridge: function (q) { return request('GET', '/api/bridge', { query: q, device: 'never' }); },
+    setOvertimeCarry: function (uid, year, minutes) { return request('PUT', '/api/team/person/' + encodeURIComponent(uid) + '/overtime', { body: { year: year, minutes: minutes }, device: 'never' }); },
     setCarry: function (uid, year, carry) { return request('PUT', '/api/team/person/' + encodeURIComponent(uid) + '/vacation', { body: { year: year, carry: carry }, device: 'never' }); },
     timesheet: function (ym, uid) { return request('GET', '/api/timesheet', { query: { ym: ym, uid: uid }, device: 'never' }); },
     confirmMonth: function (ym) { return request('POST', '/api/timesheet/confirm', { body: { ym: ym }, device: 'never' }); },

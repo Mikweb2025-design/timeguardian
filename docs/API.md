@@ -199,7 +199,7 @@ and `byProject`: `[{"project":"Support","netMin":900}]`.
 
 ### `GET /api/account`
 ```json
-{ "balanceMin": 95, "asOf": "2026-11-16", "since": "2026-02-02",
+{ "balanceMin": 95, "asOf": "2026-11-16", "since": "2026-02-02", "carry": null,
   "history": [ { "ym": "2026-10", "sollMin": 10080, "istMin": 10200, "creditMin": 480, "deltaMin": 600, "balanceMin": 90 } ],
   "split": { "enabled": false, "accountPct": 25, "accountBalanceMin": 95, "payoutTotalMin": 0 } }
 ```
@@ -207,6 +207,10 @@ and `byProject`: `[{"project":"Support","netMin":900}]`.
 `balanceMin` is the running balance at the end of that month. Target: weekly minutes divided over the working days mask;
 public holidays of the configured federal state have target 0; vacation, sick leave and business trips credit the target
 for the day, flex time does not.
+
+`carry` (since 0.11) = overtime a manager carried into a year, e.g. `{"year": 2027, "day": "2027-01-01", "minutes": 750}`, or
+`null`. The balance starts again from `minutes` on that day; the history entry of the month where it applies has `carryMin`.
+With the split on, it belongs to the time-off account and the payout total starts at 0.
 
 With the overtime split enabled (`overtimeSplit`, `overtimeAccountPct` in the configuration), every month with a positive
 `deltaMin` is split: `round(deltaMin * accountPct / 100)` goes to the time-off account, the rest is payout. A month with a
@@ -489,6 +493,11 @@ The comparison with your own times is computed in the browser.
 ### `PUT /api/team/person/{uid}/vacation` (manager)
 `{"year": 2026, "carry": 3}` sets the carried-over days of a year by hand (`null` = computed again). Returns
 `{"vacation": Vacation}`; logged as `vacation.carry`.
+
+### `PUT /api/team/person/{uid}/overtime` (manager)
+`{"year": 2027, "minutes": 750}` sets the overtime carried into a year (negative = time owed, at most 2000 h, `null` = not set,
+the balance runs on). It counts from 1 January of that year. Returns `{"overtimeCarry": [{"year", "minutes"}], "account": {...as
+/api/account}}`; logged as `overtime.carry`. `GET /api/team/person/{uid}` returns `overtimeCarry` too.
 
 ### `GET /api/team/projects?ym=YYYY-MM` (manager)
 `{"ym", "rows": [{"project", "projectName", "uid", "name", "netMin"}], "totals": [{"project", "projectName", "netMin"}], "projects": [...]}`

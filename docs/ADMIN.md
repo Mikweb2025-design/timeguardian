@@ -62,6 +62,8 @@ All four are set by managers in the app under *Configuration* and *Team*:
   payroll export (`remote_days`).
 * **Vacation**: default days per year (5-day week) and the expiry of carried-over days (`MM-DD`, default `03-31`) in
   *Configuration*; personal days, joining/leaving date, federal state and a manual carry-over per year in *Team → person*.
+* **Overtime carry-over** (0.11): *Team → person → Overtime carry-over* sets the balance of the time account on 1 January
+  of this or the next year, e.g. when you introduce the app at the turn of the year. Without it the balance simply runs on.
 * **Monthly timesheet**: *Month* shows the sheet (PDF, print view) and, once the month is over, *Confirm month*.
   *Team → Month closing* approves (locks) or reopens each month and downloads all PDFs as ZIP. An approved correction
   request reopens a locked month automatically. Every step is in the change log.

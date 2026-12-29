@@ -157,12 +157,14 @@
   function personDialog(p, week, ctx) {
     var body = h('div', { 'class': 'tg-persondlg' }, M.loading());
     var from = week.from, to = week.to;
-    var m = ui.modal(p.name, body, [{ label: t('close'), value: null }]);
+    var m = ui.modal(p.name, body, [{ label: t('close'), value: null }]), changed = false;
+    m.then(function () { if (changed) { ctx.reload(); } }); // Salden in der Teamliste auffrischen
     api.teamPerson(p.uid, from, to).then(function (r) {
       var names = F.dayNames(), today = F.today();
       var days = (r.days || []).map(function (d, i) { return { date: d.day, label: names[i] || '', net: d.netMin, flag: VT().dayFlag(d), absent: !!(d.absence || d.holiday), today: d.day === today, weekend: i >= 5 }; });
       var blocks = (r.days || []).map(function (d, i) { return { label: names[i] || '', startMin: d.firstHM ? core.parseClock(d.firstHM) : null, endMin: d.lastHM ? core.parseClock(d.lastHM) : null, flag: VT().dayFlag(d), today: d.day === today, weekend: i >= 5 }; });
-      var kids = [h('div', { 'class': 'tg-kpis tg-kpis--sm' }, M.kpi(t('col_net'), F.hm(p.netMin)), M.kpi(t('balance'), F.sgn((r.account && r.account.balanceMin) || 0)), M.kpi(t('state'), t('state_' + ((r.user && r.user.state && r.user.state.state) || 'none'))))];
+      var balKpi = M.kpi(t('balance'), F.sgn((r.account && r.account.balanceMin) || 0));
+      var kids = [h('div', { 'class': 'tg-kpis tg-kpis--sm' }, M.kpi(t('col_net'), F.hm(p.netMin)), balKpi, M.kpi(t('state'), t('state_' + ((r.user && r.user.state && r.user.state.state) || 'none'))))];
       if (days.length) { kids.push(h('div', { 'class': 'tg-chartbox' }, TG.charts.bars(days, { W: 560, H: 220, dayTarget: 480, dayLimit: 600, showValues: true, label: p.name }))); }
       if (blocks.some(function (b) { return b.startMin !== null; })) { kids.push(h('div', { 'class': 'tg-chartbox' }, TG.charts.dayBlocks(blocks, { W: 560, H: 240, label: p.name }))); }
       // Person einstellen: Soll, Arbeitstage, Stempeln ohne Kiosk, Urlaubsanspruch, Eintritt/Austritt, Bundesland
@@ -189,6 +191,30 @@
             api.setCarry(p.uid, v.year, cin.value === '' ? null : parseInt(cin.value, 10)).then(function (rr) { ui.toast(t('saved'), 'ok'); showVac(rr.vacation); }, function (e) { cerr.textContent = M.valMsg(e); cerr.removeAttribute('hidden'); });
           }, 'tg-btn--sm'), cerr));
       }
+      // Überstunden-Übertrag: Startsaldo des Zeitkontos am 1. Januar (laufendes oder nächstes Jahr; ab Oktober ist das nächste vorgewählt)
+      function overtimeForm(list) {
+        var y0 = parseInt(today.slice(0, 4), 10), set = {}, years = [y0, y0 + 1];
+        function take(l) { set = {}; (l || []).forEach(function (x) { set[x.year] = x.minutes; }); }
+        function txt(y) { return set[y] == null ? '' : F.sgn(set[y]).replace(' h', ''); }
+        take(list);
+        var sel = ui.select(years.map(function (y) { return [String(y), String(y)]; }), String(today.slice(5, 7) >= '10' ? y0 + 1 : y0), { 'class': 'tg-input', name: 'otYear' });
+        var inp = h('input', { type: 'text', maxlength: '9', autocomplete: 'off', 'class': 'tg-input', name: 'otCarry', placeholder: t('ot_carry_ph') });
+        var err = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
+        function fill() { inp.value = txt(sel.value); err.setAttribute('hidden', ''); }
+        function fail(msg) { err.textContent = msg; err.removeAttribute('hidden'); }
+        sel.addEventListener('change', fill); fill();
+        return h('div', { 'class': 'tg-targetform' }, h('h3', null, t('ot_carry_t')), h('p', { 'class': 'tg-hint' }, t('ot_carry_p')),
+          h('div', { 'class': 'tg-row2' }, ui.field(t('ot_carry_year'), sel), ui.field(t('ot_carry_in'), inp, t('ot_carry_h'))), err,
+          M.btn(t('ot_carry_save'), 'check', function () {
+            var raw = inp.value.trim(), min = raw === '' ? null : core.parseHours(raw), y = parseInt(sel.value, 10);
+            if (raw !== '' && min === null) { fail(t('ot_carry_bad')); return; }
+            err.setAttribute('hidden', '');
+            api.setOvertimeCarry(p.uid, y, min).then(function (rr) {
+              take(rr.overtimeCarry); fill(); changed = true; ui.toast(t('saved'), 'ok');
+              var k = M.kpi(t('balance'), F.sgn(rr.account.balanceMin || 0)); balKpi.parentNode.replaceChild(k, balKpi); balKpi = k;
+            }, function (e) { fail(M.valMsg(e)); });
+          }, 'tg-btn--sm'));
+      }
       kids.push(h('div', { 'class': 'tg-targetform' }, h('h3', null, t('target_t')),
         h('div', { 'class': 'tg-row2' }, ui.field(t('target_week'), wh), h('div', { 'class': 'tg-field' }, h('label', null, t('target_days')), h('div', { 'class': 'tg-chks' }, boxes))),
         h('label', { 'class': 'tg-switch' }, remoteCb, h('span', null, t('person_remote'))), h('div', { 'class': 'tg-hint' }, t('person_remote_h')),
@@ -206,7 +232,7 @@
           }, function (e) { saveErr.textContent = M.valMsg(e); saveErr.removeAttribute('hidden'); });
         }, 'tg-btn--sm tg-btn--primary')));
       showVac(r.vacation);
-      kids.push(vacBox, h('h3', null, t('violations')), M.violationList(r.violations || []));
+      kids.push(overtimeForm(r.overtimeCarry), vacBox, h('h3', null, t('violations')), M.violationList(r.violations || []));
       ui.mount(body, kids);
     }, function (err) { ui.mount(body, M.errBox(err)); });
   }

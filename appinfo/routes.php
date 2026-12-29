@@ -63,6 +63,7 @@ return [
 		['name' => 'team#export', 'url' => '/api/team/export.csv', 'verb' => 'GET'],
 		['name' => 'team#projects', 'url' => '/api/team/projects', 'verb' => 'GET'],
 		['name' => 'vacation#setCarry', 'url' => '/api/team/person/{uid}/vacation', 'verb' => 'PUT', 'requirements' => ['uid' => '[^/]+']],
+		['name' => 'team#setOvertimeCarry', 'url' => '/api/team/person/{uid}/overtime', 'verb' => 'PUT', 'requirements' => ['uid' => '[^/]+']],
 		['name' => 'timesheet#team', 'url' => '/api/team/timesheets', 'verb' => 'GET'],
 		['name' => 'timesheet#zip', 'url' => '/api/team/timesheets.zip', 'verb' => 'GET'],
 		['name' => 'team#audit', 'url' => '/api/audit', 'verb' => 'GET'],

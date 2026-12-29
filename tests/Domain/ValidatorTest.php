@@ -122,4 +122,13 @@ final class ValidatorTest extends TestCase {
 		$this->assertFalse(V::reason('ab')['ok']);
 		$this->assertTrue(V::reason('forgot to clock out')['ok']);
 	}
+
+	public function testOvertimeCarry(): void {
+		foreach ([[750, 750], [-255, -255], [0, 0], ['-90', -90], [120000, 120000]] as [$in, $want]) {
+			$this->assertSame($want, V::overtimeCarry($in));
+		}
+		foreach ([120001, -120001, '12:30', '1.5', 1.5, true, [], 'x'] as $bad) {
+			$this->assertSame(null, V::overtimeCarry($bad));
+		}
+	}
 }

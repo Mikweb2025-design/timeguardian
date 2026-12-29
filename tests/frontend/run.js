@@ -421,5 +421,14 @@ test('0.3: Design-Schicht: Bewegung abschaltbar, Hell/Dunkel über Variablen, ke
   assert.ok(/html\.tg-rc-open body > \*:not\(\.tg-rc\)/.test(css), 'Appell druckt nur die Liste');
 });
 
+/* ---- 0.11: Überstunden-Übertrag ---- */
+test('0.11: Stundeneingabe mit Vorzeichen, Komma und Doppelpunkt', () => {
+  [['12:30', 750], ['-4:15', -255], ['\u22124:15', -255], ['+8', 480], ['12,5', 750], ['12.25 h', 735], ['0', 0], ['-0', 0], ['130:00', 7800]].forEach(([s, m]) => assert.strictEqual(core.parseHours(s), m, s));
+  ['', 'abc', '12:60', '12:5', '1,234', '--3', '99999'].forEach((s) => assert.strictEqual(core.parseHours(s), null, s));
+  [750, -255, 7800, 0].forEach((m) => assert.strictEqual(core.parseHours(core.fmtSignedHM(m)), m, 'Anzeige lässt sich wieder einlesen'));
+  const people = fs.readFileSync(path.join(JS, 'tg-views-people.js'), 'utf8');
+  assert.ok(people.includes('api.setOvertimeCarry(') && people.includes('overtimeForm(r.overtimeCarry)'));
+});
+
 console.log((n - failed) + '/' + n + ' Tests bestanden');
 process.exit(failed ? 1 : 0);

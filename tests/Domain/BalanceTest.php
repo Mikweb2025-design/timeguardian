@@ -162,4 +162,63 @@ final class BalanceTest extends TestCase {
 		$this->assertSame(0, $e['balanceMin']);
 		$this->assertCount(0, $e['history']);
 	}
+
+	/** @return array<string,int> 8 h on every weekday from..to, plus $extra */
+	private function fullDays(string $from, string $to, array $extra = []): array {
+		$net = [];
+		for ($d = $from; $d <= $to; $d = Dates::add($d, 1)) {
+			if (Dates::dow($d) < 5) {
+				$net[$d] = 480;
+			}
+		}
+		return $extra + $net;
+	}
+
+	public function testCarryOverIsTheOpeningBalanceOfTheYear(): void {
+		// December +2 h; the manager carries 12:30 into 2027, so January starts from there and not from December
+		$net = $this->fullDays('2026-12-01', '2027-01-08', ['2026-12-01' => 600, '2027-01-04' => 510]);
+		$dec = Balance::account('2026-12-01', '2026-12-31', 2400, 31, 'BE', $net, []);
+		$plain = Balance::account('2026-12-01', '2027-01-08', 2400, 31, 'BE', $net, []);
+		$a = Balance::account('2026-12-01', '2027-01-08', 2400, 31, 'BE', $net, [], false, 25, ['2027-01-01' => 750]);
+		$january = $plain['balanceMin'] - $dec['balanceMin'];
+		$this->assertSame(750 + $january, $a['balanceMin']);
+		$this->assertSame(['year' => 2027, 'day' => '2027-01-01', 'minutes' => 750], $a['carry']);
+		$this->assertSame($dec['balanceMin'], $a['history'][0]['balanceMin'], 'December keeps its own balance');
+		$this->assertSame(750, $a['history'][1]['carryMin']);
+		$this->assertFalse(isset($a['history'][0]['carryMin']));
+		$this->assertSame(null, $plain['carry']);
+		$neg = Balance::account('2026-12-01', '2027-01-08', 2400, 31, 'BE', $net, [], false, 25, ['2027-01-01' => -255]);
+		$this->assertSame(-255 + $january, $neg['balanceMin']);
+		$zero = Balance::account('2026-12-01', '2027-01-08', 2400, 31, 'BE', $net, [], false, 25, ['2027-01-01' => 0]);
+		$this->assertSame($january, $zero['balanceMin'], '0 is a value: the old balance is dropped');
+	}
+
+	public function testCarryOverForSomebodyWhoStartsWithTheApp(): void {
+		// first booking on 1 February: January is not counted as minus hours, the carry-over is there from the first day
+		$a = Balance::account('2027-02-01', '2027-02-01', 2400, 31, 'BE', ['2027-02-01' => 490], [], false, 25, ['2027-01-01' => 600]);
+		$this->assertSame(610, $a['balanceMin']);
+		$this->assertSame(600, $a['history'][0]['carryMin']);
+		// nothing booked yet
+		$b = Balance::account('2027-01-04', '2027-01-03', 2400, 31, 'BE', [], [], false, 25, ['2027-01-01' => 600]);
+		$this->assertSame(600, $b['balanceMin']);
+		$this->assertSame(600, $b['split']['accountBalanceMin']);
+		// on 1 January itself the account ends on 31 December, the carry-over already counts
+		$c = Balance::account('2026-12-01', '2026-12-31', 2400, 31, 'BE', $this->fullDays('2026-12-01', '2026-12-31'), [], true, 25, ['2027-01-01' => 600]);
+		$this->assertSame(600, $c['balanceMin']);
+		$this->assertSame('2027-01-01', $c['asOf']);
+		$this->assertSame(['enabled' => true, 'accountPct' => 25, 'accountBalanceMin' => 600, 'payoutTotalMin' => 0], $c['split']);
+		// the later of two years wins
+		$d = Balance::account('2027-02-01', '2027-02-01', 2400, 31, 'BE', ['2027-02-01' => 480], [], false, 25, ['2027-01-01' => 60, '2026-01-01' => 900]);
+		$this->assertSame(60, $d['balanceMin']);
+	}
+
+	public function testCarryOverWithOvertimeSplit(): void {
+		$net = $this->fullDays('2026-12-01', '2027-01-08', ['2026-12-01' => 880, '2027-01-04' => 580]);
+		$a = Balance::account('2026-12-01', '2027-01-08', 2400, 31, 'BE', $net, [], true, 25, ['2027-01-01' => 1000]);
+		$jan = $a['history'][1];
+		$this->assertSame($a['balanceMin'], 1000 + $jan['deltaMin']);
+		$this->assertSame(1000 + $jan['accountMin'], $a['split']['accountBalanceMin']);
+		$this->assertSame($jan['payoutMin'], $a['split']['payoutTotalMin']);
+		$this->assertSame($a['balanceMin'], $a['split']['accountBalanceMin'] + $a['split']['payoutTotalMin']);
+	}
 }
