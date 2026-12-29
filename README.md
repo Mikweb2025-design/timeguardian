@@ -1,5 +1,9 @@
 # TimeGuardian
 
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=info%40daniele-michelin.com&currency_code=EUR&no_recurring=1)
+
+If this project helps you, you can support it with a **one-time donation** via PayPal (info@daniele-michelin.com). No subscription.
+
 **Working time tracking for Nextcloud: scan a QR code and the clock runs.**
 A native Nextcloud app (PHP + vanilla JS, no build step, no external service) that records working time, checks it against the German working time act (ArbZG) and shows charts, notifications and exports. Nextcloud 31 to 35, PHP 8.1+, AGPL-3.0-or-later.
 
