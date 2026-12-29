@@ -12,7 +12,9 @@ API="https://apps.nextcloud.com/api/v1"
 CERT="$HOME/.nextcloud/certificates/$APP.crt"
 KEY="$HOME/.nextcloud/certificates/$APP.key"
 VERSION="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -n1)"
-DOWNLOAD="https://github.com/$REPO/releases/download/v$VERSION/$APP-$VERSION.tar.gz"
+# The store download goes through the daniele-michelin.com mirror (/dl/): it counts the
+# Nextcloud servers that actually fetch the release and then redirects to the GitHub asset.
+DOWNLOAD="https://daniele-michelin.com/dl/$APP-$VERSION.tar.gz"
 
 verify() {
 	# the full list (apps.json) is served from a CDN and lags behind: per-version endpoints are used here
