@@ -182,6 +182,16 @@ final class PdfTest extends TestCase {
 		$this->assertStringContainsString('(Timesheet) Tj', $this->parse(Timesheet::pdf($en, false))['streams'][0]);
 	}
 
+	public function testTimesheetShowsScaledDefaultBasis(): void {
+		$s = $this->sheet();
+		$s['vacation'] += ['basis' => 'default', 'workdays' => 4, 'defaultDays' => 24];
+		$this->assertSame('Standard 24 Tage × 4/5 Arbeitstage', Timesheet::scaledNote($s['vacation'], 'de'));
+		$this->assertSame('default 24 days × 4/5 working days', Timesheet::scaledNote($s['vacation'], 'en'));
+		$this->assertNull(Timesheet::scaledNote(array_merge($s['vacation'], ['basis' => 'person']), 'de'));
+		$this->assertStringContainsString('Standard 24 Tage × 4/5 Arbeitstage', Timesheet::html($s));
+		$this->assertStringContainsString('Standard 24 Tage', $this->parse(Timesheet::pdf($s, false))['streams'][0]);
+	}
+
 	public function testTimesheetHtmlIsPrintable(): void {
 		$html = Timesheet::html($this->sheet(), '/apps/timeguardian/api/timesheet.pdf?ym=2026-11');
 		$this->assertStringContainsString('<!doctype html>', $html);

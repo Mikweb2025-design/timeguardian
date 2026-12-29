@@ -10,6 +10,7 @@ namespace OCA\TimeGuardian\Service;
 use OCA\TimeGuardian\Db\AbsenceMapper;
 use OCA\TimeGuardian\Db\VacYear;
 use OCA\TimeGuardian\Db\VacYearMapper;
+use OCA\TimeGuardian\Domain\Balance;
 use OCA\TimeGuardian\Domain\Dates;
 use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\TgException;
@@ -76,6 +77,7 @@ class VacationService {
 		$hol = Holidays::inRange(sprintf('%04d-01-01', $first), sprintf('%04d-12-31', $year), $state);
 		$ledger = Vacation::ledger($cfg, $vac, $conf['daysMask'], $hol, $today, $this->config->vacationExpiry());
 		$acc = $ledger[$year];
+		$defaultFullYear = Vacation::entitlement($year, $this->config->vacationDays(), null, $conf['daysMask'], $conf['entryDay'], $conf['exitDay'])['fullYear'];
 		return $acc + [
 			'uid' => $uid,
 			'fullYear' => $ent[$year]['fullYear'],
@@ -83,6 +85,8 @@ class VacationService {
 			'basis' => $ent[$year]['basis'],
 			'carryManual' => isset($overrides[$year]) && $overrides[$year]->getCarry() !== null,
 			'defaultDays' => $this->config->vacationDays(),
+			'defaultFullYear' => $defaultFullYear,
+			'workdays' => Balance::workdays($conf['daysMask']),
 			'expiry' => $this->config->vacationExpiry(),
 			'daysMask' => $conf['daysMask'],
 			'state' => $state,

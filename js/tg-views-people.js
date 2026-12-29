@@ -79,8 +79,12 @@
 
   /* Urlaubskonto eines Jahres (eigene Sicht und Personendialog im Team) */
   function vacationCard(v, onYear, title) {
+    var entSub = [];
+    if (v.basis === 'person') { entSub.push(t('vac_personal')); }
+    else if (v.workdays != null && v.workdays !== 5) { entSub.push(t('vac_default_scaled', { days: String(v.defaultDays), wd: String(v.workdays) })); }
+    if (v.months < 12) { entSub.push(t('vac_prorata', { m: String(v.months) })); }
     var kpis = h('div', { 'class': 'tg-kpis tg-kpis--sm' },
-      M.kpi(t('vac_entitlement'), t('vac_d', { n: v.entitlement }), v.months < 12 ? t('vac_prorata', { m: v.months }) : (v.basis === 'person' ? t('vac_personal') : null)),
+      M.kpi(t('vac_entitlement'), t('vac_d', { n: v.entitlement }), entSub.length ? entSub.join(' · ') : null),
       M.kpi(t('vac_carry'), t('vac_d', { n: v.carry }), v.carry ? (v.carryExpired ? t('vac_carry_expired', { n: v.carryExpired }) : t('vac_carry_until', { date: v.carryExpires ? F.day(v.carryExpires) : '–' })) : null),
       M.kpi(t('vac_taken'), t('vac_d', { n: v.taken }), t('vac_planned_n', { n: v.planned })),
       M.kpi(t('vac_pending'), t('vac_d', { n: v.pending })),
@@ -167,7 +171,8 @@
       var mask = cf.daysMask != null ? cf.daysMask : 31;
       var boxes = F.dayNames().map(function (d, i) { return h('label', { 'class': 'tg-chk' }, h('input', { type: 'checkbox', checked: !!(mask & (1 << i)), 'data-bit': String(i) }), h('span', null, d)); });
       var remoteCb = h('input', { type: 'checkbox', checked: !!cf.remoteOk, name: 'remoteOk' });
-      var vacIn = h('input', { type: 'number', min: '0', max: '60', step: '1', 'class': 'tg-input', inputmode: 'numeric', name: 'vacDays', value: cf.vacDays != null ? String(cf.vacDays) : '', placeholder: String((r.vacation && r.vacation.defaultDays) || 30) });
+      var defVac = (r.vacation && r.vacation.defaultFullYear != null) ? r.vacation.defaultFullYear : ((r.vacation && r.vacation.defaultDays) || 30);
+      var vacIn = h('input', { type: 'number', min: '0', max: '60', step: '1', 'class': 'tg-input', inputmode: 'numeric', name: 'vacDays', value: cf.vacDays != null ? String(cf.vacDays) : '', placeholder: String(defVac) });
       var entryIn = h('input', { type: 'date', 'class': 'tg-input', name: 'entryDay', value: cf.entryDay || '' });
       var exitIn = h('input', { type: 'date', 'class': 'tg-input', name: 'exitDay', value: cf.exitDay || '' });
       var stateSel = ui.select([['', t('person_state_company')]].concat(STATES.map(function (k) { return [k, k]; })), cf.state || '', { 'class': 'tg-input', name: 'state' });
@@ -179,7 +184,7 @@
         var cin = h('input', { type: 'number', min: '0', max: '60', step: '1', 'class': 'tg-input', inputmode: 'numeric', name: 'carry', value: v.carryManual ? String(v.carry) : '', placeholder: String(v.carry) });
         var cerr = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
         return h('div', { 'class': 'tg-row2 tg-carry' }, ui.field(t('vac_carry_set', { year: v.year }), cin, t('vac_carry_set_h')), h('div', { 'class': 'tg-field' }, h('label', null, '\u00a0'),
-          M.btn(t('save'), 'check', function () {
+          M.btn(t('vac_carry_save'), 'check', function () {
             cerr.setAttribute('hidden', '');
             api.setCarry(p.uid, v.year, cin.value === '' ? null : parseInt(cin.value, 10)).then(function (rr) { ui.toast(t('saved'), 'ok'); showVac(rr.vacation); }, function (e) { cerr.textContent = M.valMsg(e); cerr.removeAttribute('hidden'); });
           }, 'tg-btn--sm'), cerr));
@@ -187,7 +192,7 @@
       kids.push(h('div', { 'class': 'tg-targetform' }, h('h3', null, t('target_t')),
         h('div', { 'class': 'tg-row2' }, ui.field(t('target_week'), wh), h('div', { 'class': 'tg-field' }, h('label', null, t('target_days')), h('div', { 'class': 'tg-chks' }, boxes))),
         h('label', { 'class': 'tg-switch' }, remoteCb, h('span', null, t('person_remote'))), h('div', { 'class': 'tg-hint' }, t('person_remote_h')),
-        h('div', { 'class': 'tg-row2' }, ui.field(t('person_vac'), vacIn, t('person_vac_h')), ui.field(t('person_state'), stateSel)),
+        h('div', { 'class': 'tg-row2' }, ui.field(t('person_vac'), vacIn, t('person_vac_h', { n: String(defVac) })), ui.field(t('person_state'), stateSel)),
         h('div', { 'class': 'tg-row2' }, ui.field(t('person_entry'), entryIn), ui.field(t('person_exit'), exitIn)),
         ui.field(t('person_payroll'), payIn, t('person_payroll_h')), saveErr,
         M.btn(t('save'), 'check', function () {
@@ -199,9 +204,9 @@
             ui.toast(t('saved'), 'ok');
             return api.vacation(null, p.uid).then(function (vv) { showVac(vv.vacation); });
           }, function (e) { saveErr.textContent = M.valMsg(e); saveErr.removeAttribute('hidden'); });
-        }, 'tg-btn--sm tg-btn--primary'), vacBox));
+        }, 'tg-btn--sm tg-btn--primary')));
       showVac(r.vacation);
-      kids.push(h('h3', null, t('violations')), M.violationList(r.violations || []));
+      kids.push(vacBox, h('h3', null, t('violations')), M.violationList(r.violations || []));
       ui.mount(body, kids);
     }, function (err) { ui.mount(body, M.errBox(err)); });
   }

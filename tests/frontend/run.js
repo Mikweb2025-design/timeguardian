@@ -355,7 +355,7 @@ test('0.2: Oberfläche nutzt Stundenzettel, Urlaubskonto, Stempeln ohne Kiosk un
   const src = (f) => fs.readFileSync(path.join(JS, f), 'utf8');
   const time = src('tg-views-time.js'), people = src('tg-views-people.js'), misc = src('tg-views-misc.js'), punch = src('tg-punch.js'), ui = src('tg-ui.js');
   ['api.timesheet(', 'api.timesheetPdfUrl(', 'api.timesheetPageUrl(', 'api.confirmMonth(', "action: 'switch'", 'M.remoteDialog(', 'M.projectDialog('].forEach((k) => assert.ok(time.includes(k), 'Heute/Monat: ' + k));
-  ['api.vacation(', 'api.setCarry(', 'api.teamTimesheets(', 'api.approveMonth(', 'api.reopenMonth(', 'api.teamZipUrl(', 'api.teamProjects(', 'remoteOk:', 'vacDays:', "teamExportUrl(ym, 'projects')", 'vacationWarning'].forEach((k) => assert.ok(people.includes(k), 'Abwesenheiten/Team: ' + k));
+  ['api.vacation(', 'api.setCarry(', 'api.teamTimesheets(', 'api.approveMonth(', 'api.reopenMonth(', 'api.teamZipUrl(', 'api.teamProjects(', 'remoteOk:', 'vacDays:', "teamExportUrl(ym, 'projects')", 'vacationWarning', 'vac_default_scaled', 'defaultFullYear', 'vac_carry_save'].forEach((k) => assert.ok(people.includes(k), 'Abwesenheiten/Team: ' + k));
   ['api.addProject(', 'api.updateProject(', 'api.projects(true)', 'requireProject:', 'remotePunch:', 'vacationDays:', 'vacationExpiry:'].forEach((k) => assert.ok(misc.includes(k), 'Konfiguration: ' + k));
   ['ui.remoteDialog(', 'ui.projectDialog(', 'ui.projectSelect(', "action: 'switch'"].forEach((k) => assert.ok(punch.includes(k), 'Telefon: ' + k));
   ['function remoteDialog', 'function projectDialog', "remote: true"].forEach((k) => assert.ok(ui.includes(k), 'tg-ui: ' + k));

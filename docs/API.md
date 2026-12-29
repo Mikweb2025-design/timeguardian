@@ -507,11 +507,11 @@ Own account (managers: also `uid` of a team member). `Vacation`:
 ```json
 { "year": 2026, "entitlement": 28, "carry": 2, "carryUsed": 0, "carryExpired": 2, "carryExpires": "2026-03-31", "carryAtRisk": 0,
   "taken": 10, "planned": 8, "approved": 18, "pending": 3, "remaining": 10, "remainingAfterPending": 7,
-  "fullYear": 28, "months": 12, "basis": "default|person", "carryManual": false, "defaultDays": 30, "expiry": "03-31",
+  "fullYear": 28, "months": 12, "basis": "default|person", "carryManual": false, "defaultDays": 30, "defaultFullYear": 28, "workdays": 4, "expiry": "03-31",
   "daysMask": 31, "state": "BE", "holidays": ["2026-01-01", "…"], "entryDay": null, "exitDay": null, "uid": "anna" }
 ```
 Days are working days of the person (weekends and public holidays of their federal state do not count). The entitlement is
-pro rata for part-time (`daysMask`) and for joining/leaving during the year; carried-over days expire on `expiry`
+pro rata for part-time (`daysMask`) and for joining/leaving during the year (`basis: default`: company default × `workdays` / 5; `basis: person` uses the personal value unchanged, then pro rata for joining/leaving). `defaultFullYear` is the scaled company default before the pro-rata factor, `workdays` the number of working days in the week; carried-over days expire on `expiry`
 (`MM-DD`, admin setting `vacationExpiry`, default `03-31`). `POST /api/absences` with `kind: "vacation"` returns
 `vacationWarning: {"exceeds": true, "days", "left", "year"}` when the request exceeds the balance (it is still created).
 

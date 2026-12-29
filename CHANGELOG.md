@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1] - 2026-12-29
+
+* **Urlaubskonto: anteiliger Standard wird sichtbar erklärt.** Bei Teilzeit wird der Firmenstandard (z. B. 24 Tage bei 5-Tage-Woche) auf die Arbeitstage umgerechnet (24 × 4/5 = 19 Tage); ein eigener Wert je Person gilt unverändert. Urlaubskonto, Personendialog und Stundenzettel (PDF/Druck) zeigen diese Berechnung jetzt direkt an („Standard 24 Tage × 4/5 Arbeitstage“), der Platzhalter im Personendialog zeigt den bereits umgerechneten Wert, und die Hinweise in Konfiguration und Personendialog erklären die Umrechnung. Hinweis in der Konfiguration ergänzt.
+* **Personendialog:** Der Knopf für den Resturlaub heißt jetzt „Übertrag speichern“ (DE/EN/IT), damit er nicht mit dem Speichern der Personendaten verwechselt wird.
+* API `GET /api/vacation` und Stundenzettel liefern zusätzlich `defaultFullYear` und `workdays`; der Stundenzettel zeigt die Zeile „Berechnung“ bei umgerechnetem Standard.
+
 ## [0.9.0] - 2026-12-26
 
 * **Life clock (everyone).** New page "Life clock": every completed working day is a ring on a 24-hour dial, the newest outside. Say what matters to you ("done by 17:00 on Tuesdays, 20 min travel", "no work before 8:30") and the dial shows how often your time stayed yours; work that reached into it lights up.

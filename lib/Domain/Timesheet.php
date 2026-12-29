@@ -25,7 +25,7 @@ final class Timesheet {
 			'c_date' => 'Datum', 'c_dow' => 'Tag', 'c_start' => 'Beginn', 'c_end' => 'Ende', 'c_pause' => 'Pause', 'c_net' => 'Netto', 'c_soll' => 'Soll', 'c_delta' => '+/−', 'c_note' => 'Bemerkung',
 			'sum' => 'Summe', 'summary' => 'Monatsübersicht', 's_soll' => 'Soll-Arbeitszeit', 's_net' => 'Ist-Arbeitszeit (netto)', 's_credit' => 'Gutschrift (Urlaub, Krank, Dienstreise)',
 			's_delta' => 'Differenz im Monat', 's_balance' => 'Zeitkonto am Monatsende', 's_remote' => 'Tage mit mobiler Arbeit', 's_viol' => 'ArbZG-Verstöße / Hinweise',
-			'vac' => 'Urlaubskonto', 'v_ent' => 'Jahresanspruch', 'v_carry' => 'Übertrag Vorjahr', 'v_expired' => 'davon verfallen', 'v_taken' => 'genommen', 'v_planned' => 'geplant (genehmigt)', 'v_pending' => 'beantragt', 'v_left' => 'Resturlaub',
+			'vac' => 'Urlaubskonto', 'v_ent' => 'Jahresanspruch', 'v_basis' => 'Berechnung', 'v_ent_scaled' => 'Standard {days} Tage × {wd}/5 Arbeitstage', 'v_carry' => 'Übertrag Vorjahr', 'v_expired' => 'davon verfallen', 'v_taken' => 'genommen', 'v_planned' => 'geplant (genehmigt)', 'v_pending' => 'beantragt', 'v_left' => 'Resturlaub',
 			'proj' => 'Stunden je Projekt', 'no_project' => 'ohne Projekt', 'viol' => 'Prüfung nach Arbeitszeitgesetz', 'no_viol' => 'Keine Verstöße festgestellt.',
 			'sig_emp' => 'Mitarbeiter/in', 'sig_mgr' => 'Vorgesetzte/r', 'sig_line' => 'Datum, Unterschrift',
 			'confirmed' => 'Elektronisch bestätigt von {name} am {at}', 'approved' => 'Elektronisch freigegeben von {name} am {at}', 'reopened' => 'Wieder geöffnet von {name} am {at}',
@@ -40,7 +40,7 @@ final class Timesheet {
 			'c_date' => 'Date', 'c_dow' => 'Day', 'c_start' => 'Start', 'c_end' => 'End', 'c_pause' => 'Break', 'c_net' => 'Net', 'c_soll' => 'Target', 'c_delta' => '+/−', 'c_note' => 'Notes',
 			'sum' => 'Total', 'summary' => 'Month summary', 's_soll' => 'Target working time', 's_net' => 'Actual working time (net)', 's_credit' => 'Credit (vacation, sick, business trip)',
 			's_delta' => 'Difference this month', 's_balance' => 'Time account at month end', 's_remote' => 'Days with remote work', 's_viol' => 'ArbZG violations / hints',
-			'vac' => 'Vacation account', 'v_ent' => 'Annual entitlement', 'v_carry' => 'Carried over', 'v_expired' => 'of which expired', 'v_taken' => 'taken', 'v_planned' => 'planned (approved)', 'v_pending' => 'requested', 'v_left' => 'Remaining',
+			'vac' => 'Vacation account', 'v_ent' => 'Annual entitlement', 'v_basis' => 'Basis', 'v_ent_scaled' => 'default {days} days × {wd}/5 working days', 'v_carry' => 'Carried over', 'v_expired' => 'of which expired', 'v_taken' => 'taken', 'v_planned' => 'planned (approved)', 'v_pending' => 'requested', 'v_left' => 'Remaining',
 			'proj' => 'Hours per project', 'no_project' => 'no project', 'viol' => 'Check against the German working time act', 'no_viol' => 'No violations found.',
 			'sig_emp' => 'Employee', 'sig_mgr' => 'Manager', 'sig_line' => 'Date, signature',
 			'confirmed' => 'Confirmed electronically by {name} on {at}', 'approved' => 'Approved electronically by {name} on {at}', 'reopened' => 'Reopened by {name} on {at}',
@@ -55,7 +55,7 @@ final class Timesheet {
 			'c_date' => 'Data', 'c_dow' => 'Giorno', 'c_start' => 'Inizio', 'c_end' => 'Fine', 'c_pause' => 'Pausa', 'c_net' => 'Nette', 'c_soll' => 'Previste', 'c_delta' => '+/−', 'c_note' => 'Note',
 			'sum' => 'Totale', 'summary' => 'Riepilogo del mese', 's_soll' => 'Ore previste', 's_net' => 'Ore lavorate (nette)', 's_credit' => 'Accredito (ferie, malattia, trasferta)',
 			's_delta' => 'Differenza nel mese', 's_balance' => 'Conto ore a fine mese', 's_remote' => 'Giorni di lavoro da remoto', 's_viol' => 'Violazioni / avvisi ArbZG',
-			'vac' => 'Conto ferie', 'v_ent' => 'Spettanza annua', 'v_carry' => 'Riporto anno precedente', 'v_expired' => 'di cui scaduti', 'v_taken' => 'godute', 'v_planned' => 'pianificate (approvate)', 'v_pending' => 'richieste', 'v_left' => 'Ferie residue',
+			'vac' => 'Conto ferie', 'v_ent' => 'Spettanza annua', 'v_basis' => 'Calcolo', 'v_ent_scaled' => 'standard {days} giorni × {wd}/5 giorni lavorativi', 'v_carry' => 'Riporto anno precedente', 'v_expired' => 'di cui scaduti', 'v_taken' => 'godute', 'v_planned' => 'pianificate (approvate)', 'v_pending' => 'richieste', 'v_left' => 'Ferie residue',
 			'proj' => 'Ore per progetto', 'no_project' => 'senza progetto', 'viol' => 'Verifica secondo la legge tedesca sull\'orario di lavoro', 'no_viol' => 'Nessuna violazione rilevata.',
 			'sig_emp' => 'Dipendente', 'sig_mgr' => 'Responsabile', 'sig_line' => 'Data, firma',
 			'confirmed' => 'Confermato elettronicamente da {name} il {at}', 'approved' => 'Approvato elettronicamente da {name} il {at}', 'reopened' => 'Riaperto da {name} il {at}',
@@ -74,6 +74,23 @@ final class Timesheet {
 			$map['{' . $k . '}'] = (string)$v;
 		}
 		return strtr($s, $map);
+	}
+
+	/**
+	 * How a scaled default entitlement is composed (company default × working days / 5), null when not scaled.
+	 *
+	 * @param array<string,mixed> $v
+	 */
+	public static function scaledNote(array $v, string $lang): ?string {
+		if (($v['basis'] ?? '') !== 'default') {
+			return null;
+		}
+		$wd = (int)($v['workdays'] ?? 5);
+		$days = (int)($v['defaultDays'] ?? 0);
+		if ($wd === 5 || $wd <= 0 || $days <= 0) {
+			return null;
+		}
+		return self::t('v_ent_scaled', $lang, ['days' => $days, 'wd' => $wd]);
 	}
 
 	public static function monthLabel(string $ym, string $lang): string {
@@ -381,8 +398,12 @@ final class Timesheet {
 		if (is_array($v)) {
 			$right = [
 				[self::t('v_ent', $lang) . ' ' . $v['year'], $v['entitlement'] . ' ' . self::t('days', $lang)],
-				[self::t('v_carry', $lang), (string)$v['carry']],
 			];
+			$scaled = self::scaledNote($v, $lang);
+			if ($scaled !== null) {
+				$right[] = [self::t('v_basis', $lang), $scaled];
+			}
+			$right[] = [self::t('v_carry', $lang), (string)$v['carry']];
 			if ($v['carryExpired'] > 0) {
 				$right[] = [self::t('v_expired', $lang), '−' . $v['carryExpired']];
 			}
@@ -527,7 +548,12 @@ final class Timesheet {
 		]) . '</section>';
 		$v = $s['vacation'] ?? null;
 		if (is_array($v)) {
-			$lines = [[self::t('v_ent', $lang) . ' ' . $v['year'], $v['entitlement'] . ' ' . self::t('days', $lang)], [self::t('v_carry', $lang), (string)$v['carry']]];
+			$lines = [[self::t('v_ent', $lang) . ' ' . $v['year'], $v['entitlement'] . ' ' . self::t('days', $lang)]];
+			$scaled = self::scaledNote($v, $lang);
+			if ($scaled !== null) {
+				$lines[] = [self::t('v_basis', $lang), $scaled];
+			}
+			$lines[] = [self::t('v_carry', $lang), (string)$v['carry']];
 			if ($v['carryExpired'] > 0) {
 				$lines[] = [self::t('v_expired', $lang), '−' . $v['carryExpired']];
 			}

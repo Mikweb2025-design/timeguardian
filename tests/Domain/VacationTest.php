@@ -48,6 +48,14 @@ final class VacationTest extends TestCase {
 		$this->assertSame(10, Vacation::entitlement(2026, 30, 20, 0b0000111, '2026-07-01', null)['days'], 'but pro rata applies');
 	}
 
+	public function testCompanyDefaultIsScaledForPartTime(): void {
+		// reported issue: 24 days in the company default with a 4-day week -> 19 days, not 24
+		$e = Vacation::entitlement(2026, 24, null, 0b0001111, null, null);
+		$this->assertSame(19, $e['days']);
+		$this->assertSame(19, $e['fullYear']);
+		$this->assertSame('default', $e['basis']);
+	}
+
 	public function testWorkingDaysSkipWeekendsAndHolidays(): void {
 		$hol = Holidays::forYear(2026, 'BY');
 		// Mon 28.12. - Fri 08.01.2027 crosses the year; here only 2026 part: 28.-31.12 = 4 days
