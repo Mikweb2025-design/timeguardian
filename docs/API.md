@@ -200,12 +200,19 @@ and `byProject`: `[{"project":"Support","netMin":900}]`.
 ### `GET /api/account`
 ```json
 { "balanceMin": 95, "asOf": "2026-11-16", "since": "2026-02-02",
-  "history": [ { "ym": "2026-10", "sollMin": 10080, "istMin": 10200, "creditMin": 480, "deltaMin": 600, "balanceMin": 90 } ] }
+  "history": [ { "ym": "2026-10", "sollMin": 10080, "istMin": 10200, "creditMin": 480, "deltaMin": 600, "balanceMin": 90 } ],
+  "split": { "enabled": false, "accountPct": 25, "accountBalanceMin": 95, "payoutTotalMin": 0 } }
 ```
 `balanceMin` = cumulative (net + credits - target) up to and including yesterday. `history` = last 12 months, oldest first,
 `balanceMin` is the running balance at the end of that month. Target: weekly minutes divided over the working days mask;
 public holidays of the configured federal state have target 0; vacation, sick leave and business trips credit the target
 for the day, flex time does not.
+
+With the overtime split enabled (`overtimeSplit`, `overtimeAccountPct` in the configuration), every month with a positive
+`deltaMin` is split: `round(deltaMin * accountPct / 100)` goes to the time-off account, the rest is payout. A month with a
+negative `deltaMin` reduces the time-off account in full; payout is never negative. In that case each history entry also
+carries `accountMin`, `payoutMin`, `accountBalanceMin` and `payoutTotalMin`, and `split.enabled` is `true` with
+`balanceMin = accountBalanceMin + payoutTotalMin`. With the split off, `accountBalanceMin = balanceMin` and `payoutTotalMin = 0`.
 
 ### `GET /api/forecast?horizon=month|year&dailyDeltaMin=0` (since 0.5)
 Time account forecast: where the balance ends if the remaining working days are worked as planned, plus a what-if
@@ -387,6 +394,10 @@ worked hours, overtime (positive month delta), night 25 % (20-6), night 40 % (0-
 holiday 125 %, holiday 150 % (24.12. from 14:00, 25./26.12., 1.5.), vacation days, sick days. Wage type numbers come
 from `wageTypes` in `/api/config`, the personnel number from `payrollNo` of the person (else the user id).
 
+`format=payroll` (since 0.10): `uid,name,month,target_min,net_min,credit_min,delta_min,vacation_days,sick_days,flex_days,trip_days,holidays,balance_end_min,account_share_min,payout_share_min,account_end_min,payout_end_min`.
+The four added columns at the end show the month's split (`account_share_min`, `payout_share_min`) and the running totals
+(`account_end_min`, `payout_end_min`); with the split off, `payout_share_min` and `payout_end_min` are 0.
+
 ### `GET /api/presence` (manager; kiosk account when `kioskBoard` is on)
 Live presence board.
 ```json
@@ -562,10 +573,13 @@ The code changes every 60 seconds; the server accepts the current and the previo
   "defaultWeeklyMin": 2400, "defaultDaysMask": 31, "retentionDays": 730,
   "projects": ["Support", "Interna"],
   "selfApproval": false, "liveWarnings": true,
+  "overtimeSplit": false, "overtimeAccountPct": 25,
   "integrations": { "notifications": true, "calendar": false, "absenceCalendar": true, "deck": false, "talk": false },
   "deckStackId": null, "talkRoomToken": "",
   "webhookUrl": "", "hasWebhookSecret": false
 }
 ```
 `POST` accepts any subset of these keys plus `webhookSecret` (write only; empty string clears it). The secret is never returned.
-Unknown keys are ignored; invalid values answer `validation`.
+Unknown keys are ignored; invalid values answer `validation`. `overtimeAccountPct` is a whole number from 0 to 100: the share
+of monthly overtime credited to the time-off account, the rest is payout (default 25, i.e. 25/75); `overtimeSplit` turns the
+automatic split on or off (default off).

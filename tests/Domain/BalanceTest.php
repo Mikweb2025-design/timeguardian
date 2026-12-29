@@ -79,6 +79,71 @@ final class BalanceTest extends TestCase {
 		$this->assertSame(-(4 * 480), $w['balanceMin'], 'Mon-Thu target, Good Friday free');
 	}
 
+	public function testOvertimeSplitAcrossMonths(): void {
+		// Oct: +1000 min (25 % = 250 account, 750 payout); Nov: -400 min (reduces account)
+		$net = [];
+		for ($d = '2026-10-01'; $d <= '2026-11-02'; $d = Dates::add($d, 1)) {
+			if (Dates::dow($d) < 5) {
+				$net[$d] = 480;
+			}
+		}
+		$net['2026-10-01'] = 1480;
+		$net['2026-11-02'] = 80;
+		$a = Balance::account('2026-10-01', '2026-11-02', 2400, 31, 'BE', $net, [], true, 25);
+		$this->assertSame(600, $a['balanceMin']);
+		$this->assertSame(['enabled' => true, 'accountPct' => 25, 'accountBalanceMin' => -150, 'payoutTotalMin' => 750], $a['split']);
+		$this->assertCount(2, $a['history']);
+		$this->assertSame(250, $a['history'][0]['accountMin']);
+		$this->assertSame(750, $a['history'][0]['payoutMin']);
+		$this->assertSame(250, $a['history'][0]['accountBalanceMin']);
+		$this->assertSame(750, $a['history'][0]['payoutTotalMin']);
+		$this->assertSame(-400, $a['history'][1]['accountMin']);
+		$this->assertSame(0, $a['history'][1]['payoutMin']);
+		$this->assertSame(-150, $a['history'][1]['accountBalanceMin']);
+		$this->assertSame(750, $a['history'][1]['payoutTotalMin']);
+		$this->assertSame($a['balanceMin'], $a['split']['accountBalanceMin'] + $a['split']['payoutTotalMin']);
+		$this->assertSame($a['history'][1]['balanceMin'], $a['history'][1]['accountBalanceMin'] + $a['history'][1]['payoutTotalMin']);
+	}
+
+	public function testOvertimeSplitRoundingAndLimits(): void {
+		// +10 min at 25 %: 2.5 rounds to 3 for the account and 7 payout
+		$a = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', ['2026-11-02' => 490], [], true, 25);
+		$this->assertSame(3, $a['split']['accountBalanceMin']);
+		$this->assertSame(7, $a['split']['payoutTotalMin']);
+		$this->assertSame(3, $a['history'][0]['accountMin']);
+		$this->assertSame(7, $a['history'][0]['payoutMin']);
+		// 0 %: everything is payout; a negative month still hits the account
+		$b = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', ['2026-11-02' => 490], [], true, 0);
+		$this->assertSame(0, $b['split']['accountBalanceMin']);
+		$this->assertSame(10, $b['split']['payoutTotalMin']);
+		$c = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', [], [], true, 0);
+		$this->assertSame(-480, $c['split']['accountBalanceMin']);
+		$this->assertSame(0, $c['split']['payoutTotalMin']);
+		// 100 %: everything stays in the account, payout 0
+		$d = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', ['2026-11-02' => 490], [], true, 100);
+		$this->assertSame(10, $d['split']['accountBalanceMin']);
+		$this->assertSame(0, $d['split']['payoutTotalMin']);
+		// out of range values are clamped; a zero month splits to zero
+		$e = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', ['2026-11-02' => 490], [], true, 150);
+		$this->assertSame(100, $e['split']['accountPct']);
+		$this->assertSame(10, $e['split']['accountBalanceMin']);
+		$z = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', ['2026-11-02' => 480], [], true, 25);
+		$this->assertSame(0, $z['split']['accountBalanceMin']);
+		$this->assertSame(0, $z['split']['payoutTotalMin']);
+		$this->assertSame(0, $z['history'][0]['accountMin']);
+		$this->assertSame(0, $z['history'][0]['payoutMin']);
+	}
+
+	public function testOvertimeSplitDisabledKeepsOldShape(): void {
+		$a = Balance::account('2026-11-02', '2026-11-02', 2400, 31, 'BE', ['2026-11-02' => 490], []);
+		$this->assertSame(['enabled' => false, 'accountPct' => 25, 'accountBalanceMin' => 10, 'payoutTotalMin' => 0], $a['split']);
+		$this->assertSame(['ym', 'sollMin', 'istMin', 'creditMin', 'deltaMin', 'balanceMin'], array_keys($a['history'][0]));
+		$e = Balance::account('2026-11-17', '2026-11-16', 2400, 31, 'BE', [], [], true, 25);
+		$this->assertSame(0, $e['split']['accountBalanceMin']);
+		$this->assertSame(0, $e['split']['payoutTotalMin']);
+		$this->assertCount(0, $e['history']);
+	}
+
 	public function testMonthlyHistoryKeepsTwelveMonthsAndCarriesBalance(): void {
 		$net = [];
 		for ($d = '2025-01-01'; $d <= '2026-11-16'; $d = Dates::add($d, 1)) {

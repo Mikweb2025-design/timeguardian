@@ -40,7 +40,7 @@ The phone can install the app as a PWA. Its start page is `/apps/timeguardian/go
 
 - Rotating, signed kiosk code and revocable device tokens
 - ArbZG rules: 10 h per day (§ 3), 8 h notice, breaks of 30/45 min (§ 4), 11 h rest (§ 5), Sundays (§ 9), 48 h per week, absence notice
-- Time account with overtime balance, public holidays for all 16 federal states, part-time targets
+- Time account with overtime balance, public holidays for all 16 federal states, part-time targets, optional automatic overtime split (e.g. 25 % time-off account / 75 % payout)
 - Absences (vacation, sick, flex time, business trip) with manager approval and calendar entry
 - Correction requests with manager approval and an append-only change log
 - Monthly timesheet as PDF (daily rows, totals, target vs. actual, time account, vacation, ArbZG findings, signature lines); the employee confirms, the manager approves and locks the month; ZIP of all timesheets for a month

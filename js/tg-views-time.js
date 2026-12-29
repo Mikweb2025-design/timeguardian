@@ -461,15 +461,30 @@
         balanceMeter(bal),
         h('div', { 'class': 'tg-muted' }, t('balance_asof', { date: a.asOf ? F.dayLong(a.asOf) : '–' }) + (a.since ? ' · ' + t('balance_since', { date: F.day(a.since) }) : '')),
         h('p', { 'class': 'tg-hint' }, t('balance_explain'))));
+      var sp = a.split && a.split.enabled ? a.split : null;
+      if (sp) {
+        var accBal = sp.accountBalanceMin || 0, payout = sp.payoutTotalMin || 0;
+        wrap.appendChild(M.card(t('split_title'), [
+          h('p', { 'class': 'tg-hint' }, t('split_explain', { account: String(sp.accountPct), payout: String(100 - sp.accountPct) })),
+          h('div', { 'class': 'tg-kpis' },
+            M.kpi(t('split_account'), F.sgn(accBal), t('split_account_sub'), accBal < 0 ? 'warn' : ''),
+            M.kpi(t('split_payout'), F.hm(payout), t('split_payout_sub'), ''))]));
+      }
       wrap.appendChild(forecastCard());
       var hist = a.history || [];
       var pts = hist.map(function (r) { return { label: core.fmtMonthShort(r.ym, TG.i18n.lang()), value: r.balanceMin }; });
       wrap.appendChild(M.card(t('balance_curve'), hist.length ? h('div', { 'class': 'tg-chartbox' }, TG.charts.balanceLine(pts, { W: 640, H: 260, label: t('balance_curve') })) : M.empty(t('no_history'), 'chart')));
       if (hist.length) {
+        var splitHead = sp ? [[t('split_account')], [t('split_payout')]] : [];
+        var splitRows = function (r) {
+          return sp
+            ? [{ node: h('span', { 'class': (r.accountMin || 0) < 0 ? 'tg-neg' : (r.accountMin || 0) > 0 ? 'tg-pos' : '' }, (r.accountMin || 0) ? F.sgn(r.accountMin) : '–') }, { node: (r.payoutMin || 0) > 0 ? F.hm(r.payoutMin) : '–' }]
+            : [];
+        };
         var rows = hist.slice().reverse().map(function (r) {
-          return { cells: [{ node: h('b', null, core.fmtMonth(r.ym, TG.i18n.lang())) }, F.hm(r.sollMin), F.hm(r.istMin), r.creditMin ? F.hm(r.creditMin) : '–', { node: h('span', { 'class': r.deltaMin < 0 ? 'tg-neg' : r.deltaMin > 0 ? 'tg-pos' : '' }, F.sgn(r.deltaMin)) }, { node: h('b', null, F.sgn(r.balanceMin)) }] };
+          return { cells: [{ node: h('b', null, core.fmtMonth(r.ym, TG.i18n.lang())) }, F.hm(r.sollMin), F.hm(r.istMin), r.creditMin ? F.hm(r.creditMin) : '–', { node: h('span', { 'class': r.deltaMin < 0 ? 'tg-neg' : r.deltaMin > 0 ? 'tg-pos' : '' }, F.sgn(r.deltaMin)) }].concat(splitRows(r), [{ node: h('b', null, F.sgn(r.balanceMin)) }]) };
         });
-        wrap.appendChild(M.card(t('months'), table([[t('col_month')], [t('col_soll')], [t('col_ist')], [t('col_credit')], [t('col_delta')], [t('balance')]], rows), null, 'tg-section--table'));
+        wrap.appendChild(M.card(t('months'), table([[t('col_month')], [t('col_soll')], [t('col_ist')], [t('col_credit')], [t('col_delta')]].concat(splitHead, [[t('balance')]]), rows), null, 'tg-section--table'));
       }
       return wrap;
     });

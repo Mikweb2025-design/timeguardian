@@ -47,7 +47,7 @@ class ExportService {
 
 	private const DETAIL_HEAD = ['uid', 'name', 'date', 'weekday', 'start', 'end', 'pause_min', 'net_min', 'project', 'note', 'source', 'project_name', 'location'];
 	private const PAYROLL_HEAD = ['uid', 'name', 'month', 'target_min', 'net_min', 'credit_min', 'delta_min', 'vacation_days', 'sick_days', 'flex_days', 'trip_days', 'holidays', 'balance_end_min',
-		'remote_days', 'vacation_entitlement', 'vacation_taken', 'vacation_remaining', 'signoff'];
+		'remote_days', 'vacation_entitlement', 'vacation_taken', 'vacation_remaining', 'signoff', 'account_share_min', 'payout_share_min', 'account_end_min', 'payout_end_min'];
 	private const PROJECT_HEAD = ['month', 'project', 'project_name', 'uid', 'name', 'net_min'];
 	public const FORMATS = ['detail', 'payroll', 'projects', 'datev'];
 	/** descriptions of the wage types in the DATEV style export (German payroll vocabulary) */
@@ -98,7 +98,30 @@ class ExportService {
 				$cnt[$d['absence']['kind']]++;
 			}
 		}
-		$bal = $this->reports->accountThrough($uid, $to)['balanceMin'];
+		$acc = $this->reports->accountThrough($uid, $to);
+		$split = $acc['split'] ?? ['enabled' => false, 'accountBalanceMin' => $acc['balanceMin'], 'payoutTotalMin' => 0];
+		$ym = substr($from, 0, 7);
+		$month = null;
+		foreach ($acc['history'] as $h) {
+			if (($h['ym'] ?? '') === $ym) {
+				$month = $h;
+				break;
+			}
+		}
+		$delta = $month['deltaMin'] ?? $tot['deltaMin'];
+		if (($split['enabled'] ?? false)) {
+			$pct = max(0, min(100, (int)($split['accountPct'] ?? 25)));
+			if ($delta > 0) {
+				$accountShare = (int)round($delta * $pct / 100);
+				$payoutShare = $delta - $accountShare;
+			} else {
+				$accountShare = $delta;
+				$payoutShare = 0;
+			}
+		} else {
+			$accountShare = $delta;
+			$payoutShare = 0;
+		}
 		$remote = 0;
 		foreach ($days as $d) {
 			foreach ($d['entries'] as $e) {
@@ -109,9 +132,9 @@ class ExportService {
 			}
 		}
 		$vac = $this->vacation->account($uid, (int)substr($from, 0, 4));
-		$so = $this->signoffs->view($uid, substr($from, 0, 7));
-		return [$uid, $this->access->displayName($uid), substr($from, 0, 7), $tot['sollMin'], $tot['netMin'], $tot['creditMin'], $tot['deltaMin'], $cnt['vacation'], $cnt['sick'], $cnt['flex'], $cnt['trip'], $hol, $bal,
-			$remote, $vac['entitlement'], $vac['taken'], $vac['remaining'], $so['state']];
+		$so = $this->signoffs->view($uid, $ym);
+		return [$uid, $this->access->displayName($uid), $ym, $tot['sollMin'], $tot['netMin'], $tot['creditMin'], $tot['deltaMin'], $cnt['vacation'], $cnt['sick'], $cnt['flex'], $cnt['trip'], $hol, $acc['balanceMin'],
+			$remote, $vac['entitlement'], $vac['taken'], $vac['remaining'], $so['state'], $accountShare, $payoutShare, $split['accountBalanceMin'], $split['payoutTotalMin']];
 	}
 
 	/** wage type rows (DATEV style) of one person and month */

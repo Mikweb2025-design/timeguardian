@@ -96,8 +96,13 @@ function status(uid) {
 }
 function account(uid) {
   const hist = [], t0 = today(); let bal = 95;
-  for (let i = 11; i >= 0; i--) { const ym = core.addMonths(core.ymOf(t0), -i); const delta = Math.round((rnd() - .35) * 900); bal += delta; hist.push({ ym, sollMin: 10080, istMin: 10080 + delta - 0, creditMin: i % 4 === 0 ? 480 : 0, deltaMin: delta, balanceMin: bal }); }
-  return { balanceMin: bal, asOf: core.addDays(t0, -1), since: core.addDays(t0, -330), history: hist };
+  const enabled = !!(S.cfg && S.cfg.overtimeSplit), pct = S.cfg && S.cfg.overtimeAccountPct ? +S.cfg.overtimeAccountPct : 25;
+  let acc = 0, payout = 0;
+  for (let i = 11; i >= 0; i--) { const ym = core.addMonths(core.ymOf(t0), -i); const delta = Math.round((rnd() - .35) * 900); bal += delta; const row = { ym, sollMin: 10080, istMin: 10080 + delta - 0, creditMin: i % 4 === 0 ? 480 : 0, deltaMin: delta, balanceMin: bal };
+    if (enabled) { const a = delta > 0 ? Math.round(delta * pct / 100) : delta; acc += a; payout += delta > 0 ? delta - a : 0; row.accountMin = a; row.payoutMin = delta > 0 ? delta - a : 0; row.accountBalanceMin = acc; row.payoutTotalMin = payout; }
+    hist.push(row); }
+  if (!enabled) acc = bal;
+  return { balanceMin: bal, asOf: core.addDays(t0, -1), since: core.addDays(t0, -330), history: hist, split: { enabled, accountPct: pct, accountBalanceMin: acc, payoutTotalMin: payout } };
 }
 const ACC = {}; const accOf = (uid) => ACC[uid] || (ACC[uid] = account(uid));
 const me = (uid) => {
@@ -262,7 +267,7 @@ const server = http.createServer(async (req, res) => {
   if (api === '/setup') return send(res, 200, { roles: { teamGroup: 'tg-team', chefs: ['Bernd Chef'] }, checklist: { complete: true, done: 6, total: 6, steps: [] } });
   if (api === '/config') {
     if (needChef()) return;
-    S.cfg = Object.assign(S.cfg || { chefGroup: 'tg-chef', teamGroup: 'tg-team', kioskGroup: '', state: 'BY', timezone: 'Europe/Berlin', defaultWeeklyMin: 2400, defaultDaysMask: 31, retentionDays: 1095, selfApproval: false, requireProject: false, remotePunch: true, vacationDays: 30, vacationExpiry: '03-31', liveWarnings: true, kioskBoard: true,
+    S.cfg = Object.assign(S.cfg || { chefGroup: 'tg-chef', teamGroup: 'tg-team', kioskGroup: '', state: 'BY', timezone: 'Europe/Berlin', defaultWeeklyMin: 2400, defaultDaysMask: 31, retentionDays: 1095, selfApproval: false, requireProject: false, remotePunch: true, vacationDays: 30, vacationExpiry: '03-31', liveWarnings: true, kioskBoard: true, overtimeSplit: false, overtimeAccountPct: 25,
       wageTypes: { work: '100', overtime: '200', night25: '310', night40: '311', sunday: '320', holiday125: '330', holiday150: '331', vacation: '400', sick: '410' },
       integrations: { notifications: true, calendar: true, absenceCalendar: false, deck: false, talk: false }, deckStackId: null, talkRoomToken: '', webhookUrl: '', hasWebhookSecret: false }, verb === 'PUT' ? body : {});
     return send(res, 200, { config: S.cfg, locked: ['chefGroup', 'teamGroup', 'kioskGroup'], canEditGroups: false, roles: { chefGroup: 'tg-chef', chefGroupExists: true, teamGroup: 'tg-team', teamGroupExists: true, kioskGroup: '', chefs: ['Bernd Chef'], members: Object.values(USERS), memberCount: 5 }, thresholds: { warnDayMin: 570, warnBreakMin: 345, forgottenMin: 720, limitDayMin: 600 } });

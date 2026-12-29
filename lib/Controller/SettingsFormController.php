@@ -55,6 +55,8 @@ class SettingsFormController extends Controller {
 			'retentionDays' => (string)($p['retentionDays'] ?? ''),
 			'selfApproval' => $on('selfApproval'),
 			'liveWarnings' => $on('liveWarnings'),
+			'overtimeSplit' => $on('overtimeSplit'),
+			'overtimeAccountPct' => (string)($p['overtimeAccountPct'] ?? '25'),
 			'integrations' => [
 				'notifications' => $on('int_notifications'),
 				'calendar' => $on('int_calendar'),

@@ -110,6 +110,13 @@ final class ValidatorTest extends TestCase {
 		$this->assertSame(31, V::daysMask(31));
 		$this->assertNull(V::daysMask(0));
 		$this->assertNull(V::daysMask(128));
+		$this->assertSame(0, V::percent(0));
+		$this->assertSame(25, V::percent('25'));
+		$this->assertSame(100, V::percent(100));
+		$this->assertNull(V::percent(-1));
+		$this->assertNull(V::percent(101));
+		$this->assertNull(V::percent('25.5'));
+		$this->assertNull(V::percent(null));
 		$this->assertSame('Phone', V::label(''));
 		$this->assertSame(64, mb_strlen(V::label(str_repeat('x', 100))));
 		$this->assertFalse(V::reason('ab')['ok']);

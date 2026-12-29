@@ -201,6 +201,14 @@ final class Validator {
 		return (is_int($v) && $v >= 1 && $v <= 127) ? $v : null;
 	}
 
+	/** whole percentage 0..100 (share of overtime credited to the time-off account) */
+	public static function percent(mixed $v): ?int {
+		if (is_string($v) && ctype_digit($v)) {
+			$v = (int)$v;
+		}
+		return (is_int($v) && $v >= 0 && $v <= 100) ? $v : null;
+	}
+
 	/** label of a device: 1..64 characters, default 'Phone' */
 	public static function label(mixed $v): string {
 		$l = Sanitize::text($v ?? '', 64);

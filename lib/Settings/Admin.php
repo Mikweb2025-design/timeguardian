@@ -122,6 +122,10 @@ class Admin implements ISettings {
 			. Form::check('liveWarnings', $c['liveWarnings'], $t('live_warnings'), $t('h_live'))
 			. Form::check('int_notifications', $c['integrations']['notifications'], $t('int_notifications'), $t('h_int_notifications')));
 
+		$h .= Form::section($t('sec_overtime'), '',
+			Form::check('overtimeSplit', $c['overtimeSplit'], $t('overtime_split'), $t('h_overtime_split'))
+			. Form::row($t('overtime_pct'), Form::text('overtimeAccountPct', (string)$c['overtimeAccountPct'], 'number', 'min="0" max="100"'), 'tg-overtimeAccountPct', $t('h_overtime_pct')));
+
 		$h .= Form::section($t('sec_int'), $t('sec_int_p'),
 			Form::check('int_calendar', $c['integrations']['calendar'], $t('int_calendar'), $t('h_int_calendar'))
 			. Form::check('int_absence_calendar', $c['integrations']['absenceCalendar'], $t('int_absence_calendar'), $t('h_int_absence'))

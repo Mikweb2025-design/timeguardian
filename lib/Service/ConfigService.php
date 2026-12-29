@@ -123,6 +123,16 @@ class ConfigService {
 		return $this->str('live_warnings', '1') === '1';
 	}
 
+	/** automatic split of monthly overtime into time-off account and payout */
+	public function overtimeSplit(): bool {
+		return $this->str('overtime_split', '0') === '1';
+	}
+
+	/** share of monthly overtime (0..100) credited to the time-off account; the rest is payout */
+	public function overtimeAccountPct(): int {
+		return Validator::percent((int)$this->str('overtime_account_pct', '25')) ?? 25;
+	}
+
 	public function integration(string $name): bool {
 		$default = ['notifications' => '1', 'calendar' => '0', 'absence_calendar' => '1', 'deck' => '0', 'talk' => '0'][$name] ?? '0';
 		return $this->str('int_' . $name, $default) === '1';
@@ -223,6 +233,8 @@ class ConfigService {
 			'vacationDays' => $this->vacationDays(),
 			'vacationExpiry' => $this->vacationExpiry(),
 			'liveWarnings' => $this->liveWarnings(),
+			'overtimeSplit' => $this->overtimeSplit(),
+			'overtimeAccountPct' => $this->overtimeAccountPct(),
 			'kioskBoard' => $this->kioskBoard(),
 			'wageTypes' => $this->wageTypes(),
 			'integrations' => [
@@ -299,9 +311,10 @@ class ConfigService {
 			}
 			return (string)json_encode(Surcharges::wageTypes($v));
 		}, 'wage_types');
-		foreach (['selfApproval' => 'self_approval', 'liveWarnings' => 'live_warnings', 'requireProject' => 'require_project', 'remotePunch' => 'remote_punch', 'kioskBoard' => 'kiosk_board'] as $k => $store) {
+		foreach (['selfApproval' => 'self_approval', 'liveWarnings' => 'live_warnings', 'requireProject' => 'require_project', 'remotePunch' => 'remote_punch', 'kioskBoard' => 'kiosk_board', 'overtimeSplit' => 'overtime_split'] as $k => $store) {
 			$take($k, fn ($v) => is_bool($v) ? $v : (in_array($v, ['0', '1', 0, 1], true) ? (bool)$v : null), $store, fn ($v) => $v ? '1' : '0');
 		}
+		$take('overtimeAccountPct', fn ($v) => Validator::percent($v), 'overtime_account_pct');
 		if (array_key_exists('integrations', $in)) {
 			$i = $in['integrations'];
 			if (!is_array($i)) {

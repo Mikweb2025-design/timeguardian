@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0] - 2026-12-29
+
+* **Überstunden-Aufteilung (opt-in).** Überstunden werden ab jetzt automatisch aufgeteilt: jeder Monat mit Plus wird nach dem eingestellten Anteil geteilt, z. B. 25 % Ausgleichskonto und 75 % Auszahlung. Minusstunden mindern das Ausgleichskonto, ausgezahlt wird nie etwas Negatives. Der Anteil ist frei wählbar von 0 bis 100 % und steht standardmäßig auf 25 %; die Aufteilung ist aus (der ganze Saldo bleibt im Zeitkonto) und wird in der Konfiguration aktiviert.
+* **Zeitkonto:** Bei aktiver Aufteilung zeigt die Seite „Zeitkonto“ zwei neue Kennzahlen (Ausgleichskonto-Saldo, Auszahlung gesamt) und die Monatsübersicht zwei zusätzliche Spalten je Monat (Aufteilung Konto / Auszahlung). `GET /api/account` liefert dafür ein Feld `split` (`enabled`, `accountPct`, `accountBalanceMin`, `payoutTotalMin`); die Monatsreihen enthalten zusätzlich `accountMin`, `payoutMin`, `accountBalanceMin`, `payoutTotalMin`. Die Gleichung bleibt wahr: Saldo = Konto + Auszahlung.
+* **Lohn-CSV:** vier neue Spalten am Ende der Zeile (`account_share_min`, `payout_share_min`, `account_end_min`, `payout_end_min`): die Aufteilung des Monats und die fortlaufenden Summen; bei aus ist die Auszahlung 0.
+* **Konfiguration:** neue Schlüssel `overtimeSplit` (aus/ein) und `overtimeAccountPct` (ganze Zahl 0–100, Standard 25), per `GET/POST /api/admin/config` und im Konfigurationsdialog sichtbar, mit Live-Vorschau („Aktuell: 25 % Ausgleichskonto · 75 % Auszahlung“).
+* Deutsch, Englisch, Italienisch.
+
 ## [0.9.1] - 2026-12-29
 
 * **Urlaubskonto: anteiliger Standard wird sichtbar erklärt.** Bei Teilzeit wird der Firmenstandard (z. B. 24 Tage bei 5-Tage-Woche) auf die Arbeitstage umgerechnet (24 × 4/5 = 19 Tage); ein eigener Wert je Person gilt unverändert. Urlaubskonto, Personendialog und Stundenzettel (PDF/Druck) zeigen diese Berechnung jetzt direkt an („Standard 24 Tage × 4/5 Arbeitstage“), der Platzhalter im Personendialog zeigt den bereits umgerechneten Wert, und die Hinweise in Konfiguration und Personendialog erklären die Umrechnung. Hinweis in der Konfiguration ergänzt.

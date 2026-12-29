@@ -70,13 +70,19 @@ final class Balance {
 
 	/**
 	 * Running balance over completed days since..through with a per-month history (last 12 months, oldest first).
+	 *
+	 * Overtime split: when $split is on, each month's positive delta is split: $accountPct percent go to the
+	 * Ausgleichskonto (time-off account), the rest is payout. A negative month reduces the Ausgleichskonto in full;
+	 * the payout is never negative. The total balance (balanceMin) always equals account + payout.
+	 * The split is applied to the whole history since $since, not just the displayed last 12 months.
+	 *
 	 * @param array<string,int> $netByDay
 	 * @param list<array{id:int,kind:string,fromDay:string,toDay:string}> $absences approved
-	 * @return array{balanceMin:int,asOf:string,since:string,history:list<array>}
+	 * @return array{balanceMin:int,asOf:string,since:string,history:list<array>,split:array{enabled:bool,accountPct:int,accountBalanceMin:int,payoutTotalMin:int}}
 	 */
-	public static function account(string $since, string $through, int $weeklyMin, int $mask, string $state, array $netByDay, array $absences): array {
+	public static function account(string $since, string $through, int $weeklyMin, int $mask, string $state, array $netByDay, array $absences, bool $split = false, int $accountPct = 25): array {
 		if ($through < $since) {
-			return ['balanceMin' => 0, 'asOf' => $through, 'since' => $since, 'history' => []];
+			return ['balanceMin' => 0, 'asOf' => $through, 'since' => $since, 'history' => [], 'split' => ['enabled' => $split, 'accountPct' => $accountPct, 'accountBalanceMin' => 0, 'payoutTotalMin' => 0]];
 		}
 		$hol = Holidays::inRange($since, $through, $state);
 		$abs = self::expandAbsences($absences, $since, $through);
@@ -95,6 +101,31 @@ final class Balance {
 			$months[$ym]['deltaMin'] += $x['deltaMin'];
 			$months[$ym]['balanceMin'] = $bal;
 		}
-		return ['balanceMin' => $bal, 'asOf' => $through, 'since' => $since, 'history' => array_slice(array_values($months), -12)];
+		$acc = 0;
+		$payout = 0;
+		if ($split) {
+			$pct = max(0, min(100, $accountPct));
+			foreach ($months as &$m) {
+				if ($m['deltaMin'] > 0) {
+					$accPart = (int)round($m['deltaMin'] * $pct / 100);
+					$payoutPart = $m['deltaMin'] - $accPart;
+				} else {
+					$accPart = $m['deltaMin'];
+					$payoutPart = 0;
+				}
+				$acc += $accPart;
+				$payout += $payoutPart;
+				$m['accountMin'] = $accPart;
+				$m['payoutMin'] = $payoutPart;
+				$m['accountBalanceMin'] = $acc;
+				$m['payoutTotalMin'] = $payout;
+			}
+			unset($m);
+		} else {
+			$acc = $bal;
+		}
+		$out = ['balanceMin' => $bal, 'asOf' => $through, 'since' => $since, 'history' => array_slice(array_values($months), -12)];
+		$out['split'] = ['enabled' => $split, 'accountPct' => $split ? max(0, min(100, $accountPct)) : $accountPct, 'accountBalanceMin' => $acc, 'payoutTotalMin' => $payout];
+		return $out;
 	}
 }

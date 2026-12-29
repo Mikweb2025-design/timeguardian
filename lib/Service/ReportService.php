@@ -137,7 +137,7 @@ class ReportService {
 		$since = $first === null ? $today : max($first, $floor);
 		$conf = $this->userConf->get($uid);
 		$net = Report::netByDay(array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $since, $through)));
-		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->userConf->stateOf($uid), $net, $this->approved($uid, $since, $through));
+		$a = Balance::account($since, $through, $conf['weeklyMin'], $conf['daysMask'], $this->userConf->stateOf($uid), $net, $this->approved($uid, $since, $through), $this->config->overtimeSplit(), $this->config->overtimeAccountPct());
 		return $a;
 	}
 

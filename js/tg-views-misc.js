@@ -140,7 +140,7 @@
   };
   var ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/Rome', 'Europe/Paris', 'Europe/Amsterdam', 'Europe/Brussels', 'Europe/Luxembourg', 'Europe/Copenhagen', 'Europe/Prague', 'Europe/Warsaw', 'Europe/London', 'UTC'];
   var FIELD_LABEL = { state: 'cfg_state', timezone: 'cfg_tz', defaultWeeklyMin: 'cfg_weekly', defaultDaysMask: 'cfg_days', retentionDays: 'cfg_retention', requireProject: 'cfg_proj_req', remotePunch: 'cfg_remote', vacationDays: 'cfg_vac_days', vacationExpiry: 'cfg_vac_exp', deckStackId: 'cfg_deck_stack', talkRoomToken: 'cfg_talk_room', webhookUrl: 'cfg_hook_url', webhookSecret: 'cfg_hook_secret',
-    'integrations.calendar': 'cfg_cal', 'integrations.absenceCalendar': 'cfg_abscal', 'integrations.deck': 'cfg_deck', 'integrations.talk': 'cfg_talk', 'integrations.notifications': 'cfg_int_notif', selfApproval: 'cfg_self', liveWarnings: 'cfg_live', kioskBoard: 'cfg_board', wageTypes: 'cfg_wage_t' };
+    'integrations.calendar': 'cfg_cal', 'integrations.absenceCalendar': 'cfg_abscal', 'integrations.deck': 'cfg_deck', 'integrations.talk': 'cfg_talk', 'integrations.notifications': 'cfg_int_notif', selfApproval: 'cfg_self', liveWarnings: 'cfg_live', kioskBoard: 'cfg_board', wageTypes: 'cfg_wage_t', overtimeSplit: 'cfg_overtime', overtimeAccountPct: 'cfg_overtime_pct' };
   var WAGE_KEYS = ['work', 'overtime', 'night25', 'night40', 'sunday', 'holiday125', 'holiday150', 'vacation', 'sick'];
 
   function switchRow(label, desc, checked) {
@@ -183,6 +183,22 @@
       // 4 Genehmigung
       var self = switchRow(t('cfg_self'), t('cfg_self_h'), c.selfApproval);
       wrap.appendChild(cfgSection('check', t('cfg_appr_t'), t('cfg_appr_p'), [self.el]));
+
+      // 4b Überstunden-Aufteilung
+      var otSplit = switchRow(t('cfg_overtime'), t('cfg_overtime_h'), c.overtimeSplit);
+      var otPctIn = h('input', { type: 'number', min: '0', max: '100', step: '1', inputmode: 'numeric', value: String(typeof c.overtimeAccountPct === 'number' ? c.overtimeAccountPct : 25), 'class': 'tg-input' });
+      var otPreview = h('div', { 'class': 'tg-hint' });
+      function updateOtPreview() {
+        var p = parseInt(otPctIn.value, 10);
+        if (!isFinite(p) || p < 0 || p > 100 || String(p) !== String(otPctIn.value).trim()) { otPreview.textContent = t('cfg_overtime_invalid'); return; }
+        otPreview.textContent = t('cfg_overtime_preview', { account: String(p), payout: String(100 - p) });
+      }
+      otPctIn.addEventListener('input', updateOtPreview);
+      updateOtPreview();
+      wrap.appendChild(cfgSection('tune', t('cfg_overtime_t'), t('cfg_overtime_p'), [
+        otSplit.el,
+        ui.field(t('cfg_overtime_pct'), otPctIn, t('cfg_overtime_pct_h')),
+        otPreview]));
 
       // 5 Benachrichtigungen
       var live = switchRow(t('cfg_live'), t('cfg_live_h'), c.liveWarnings);
@@ -287,6 +303,7 @@
         var body = {
           state: stateSel.value, timezone: tzIn.value.trim(), defaultWeeklyMin: Math.round(hours * 60), defaultDaysMask: mask, retentionDays: parseInt(keepIn.value, 10) || 0,
           requireProject: reqProj.input.checked, remotePunch: remote.input.checked, vacationDays: parseInt(vacIn.value, 10), vacationExpiry: expIn.value.trim(), selfApproval: self.input.checked, liveWarnings: live.input.checked,
+          overtimeSplit: otSplit.input.checked, overtimeAccountPct: otPctIn.value.trim() === '' ? null : Number(otPctIn.value),
           integrations: { notifications: notif.input.checked, calendar: cal.input.checked, absenceCalendar: abscal.input.checked, deck: deck.input.checked, talk: talk.input.checked },
           deckStackId: stackIn.value.trim() === '' ? null : parseInt(stackIn.value, 10), talkRoomToken: roomIn.value.trim(), webhookUrl: hookIn.value.trim(),
           kioskBoard: board.input.checked, wageTypes: {}
