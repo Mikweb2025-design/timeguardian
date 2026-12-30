@@ -109,12 +109,13 @@
 .tg-input--lg { min-height: 54px; font-size: 18px; text-align: center; }
 .tg-input--mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
 textarea.tg-input { min-height: 78px; resize: vertical; }
-.tg-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; min-width: 0; }
+.tg-hint[hidden] { display: none; }
+.tg-field:not([hidden]) { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; min-width: 0; }
 .tg-field > label { font-weight: 600; font-size: 13.5px; }
 .tg-form { display: block; }
 .tg-form--wide { max-width: 720px; }
 .tg-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.tg-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tg-row3:not([hidden]) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 560px) { .tg-row3 { grid-template-columns: 1fr; } }
 .tg-formerr { margin: 8px 0; padding: 9px 12px; border-radius: 10px; background: var(--tg-err-bg); color: var(--tg-err); font-weight: 600; font-size: 14px; }
 .tg-formerr[hidden] { display: none; }

@@ -131,4 +131,16 @@ final class ValidatorTest extends TestCase {
 			$this->assertSame(null, V::overtimeCarry($bad));
 		}
 	}
+
+	public function testFlexHours(): void {
+		$b = ['kind' => 'flex', 'fromDay' => '2026-12-01', 'toDay' => '2026-12-01'];
+		foreach ([[180, 180], ['150', 150], [null, null], ['', null]] as [$in, $out]) {
+			$r = V::absence($b + ['minutes' => $in], '2026-11-17');
+			$this->assertTrue($r['ok']);
+			$this->assertSame($out, $r['absence']['minutes']);
+		}
+		foreach ([['minutes' => 0], ['minutes' => -60], ['minutes' => '3h'], ['minutes' => 1441], ['minutes' => 1.5], ['minutes' => 60, 'kind' => 'vacation'], ['minutes' => 60, 'toDay' => '2026-12-02']] as $bad) {
+			$this->assertSame(['minutes'], V::absence($bad + $b, '2026-11-17')['errors'], json_encode($bad));
+		}
+	}
 }

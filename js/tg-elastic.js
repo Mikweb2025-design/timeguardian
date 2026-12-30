@@ -183,7 +183,7 @@
           span(R.free, freed >= 15 ? from : 0, freed >= 15 ? x.baseEnd : 0);
           R.free.textContent = R.track.clientWidth * (pct(x.baseEnd) - pct(from)) / 100 >= 120 ? t('el_free', { time: core.fmtHM(freed) }) : '';
         } else { span(R.free, 0, 0); R.free.textContent = ''; }
-        var note = x.status === 'free' ? (d.kind === 'holiday' ? d.label : d.kind === 'off' ? '' : t('kind_' + d.label)) : d.missing ? t('el_missing') : d.requested ? t('el_requested', { kind: t('kind_' + d.requested) }) : '';
+        var note = x.status === 'free' ? (d.kind === 'holiday' ? d.label : d.kind === 'off' ? '' : t('kind_' + d.label)) : d.missing ? t('el_missing') : d.flexMin ? t('kind_flex') + ' ' + F.hm(d.flexMin) : d.requested ? t('el_requested', { kind: t('kind_' + d.requested) }) : '';
         R.note.textContent = note; R.note.hidden = !note;
         R.note.classList.toggle('is-warn', d.missing);
         R.big.textContent = x.status === 'free' ? '–' : x.pin && x.pin.off ? t('el_is_free') : !has ? '–' : d.state === 'running' && !x.pin ? t('el_until', { time: clock(x.end) }) : clock(x.start) + '–' + clock(x.end);

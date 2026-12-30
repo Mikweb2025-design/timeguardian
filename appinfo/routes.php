@@ -46,6 +46,7 @@ return [
 
 		// ---- absences / corrections ---------------------------------------------------------------------------
 		['name' => 'absence#index', 'url' => '/api/absences', 'verb' => 'GET'],
+		['name' => 'absence#flex', 'url' => '/api/absences/flex', 'verb' => 'GET'],
 		['name' => 'absence#create', 'url' => '/api/absences', 'verb' => 'POST'],
 		['name' => 'absence#destroy', 'url' => '/api/absences/{id}', 'verb' => 'DELETE', 'requirements' => ['id' => '\d+']],
 		['name' => 'absence#decide', 'url' => '/api/absences/{id}/decide', 'verb' => 'POST', 'requirements' => ['id' => '\d+']],

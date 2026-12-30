@@ -95,7 +95,7 @@ final class Elastic {
 	 * The seven days of the week starting at $monday.
 	 *
 	 * @param array{monday:string,today:string,nowMin:int,weeklyMin:int,mask:int,entryDay:?string,exitDay:?string,pauseSinceMin:?int,
-	 *   rows:list<array>,holidays:array<string,string>,absences:list<array{kind:string,fromDay:string,toDay:string,status:string}>} $in
+	 *   rows:list<array>,holidays:array<string,string>,absences:list<array{kind:string,fromDay:string,toDay:string,status:string,minutes?:?int}>} $in
 	 * @return array{historyDays:int,prevEndMin:?int,window:array{earliest:int,latest:int},days:list<array>}
 	 */
 	public static function week(array $in): array {
@@ -119,6 +119,7 @@ final class Elastic {
 				$label = $in['holidays'][$d];
 			}
 			$requested = null;
+			$flexMin = 0;
 			if ($kind === 'work') {
 				foreach ($in['absences'] as $a) {
 					if ($a['status'] === 'rejected' || $a['fromDay'] > $d || $a['toDay'] < $d) {
@@ -126,6 +127,12 @@ final class Elastic {
 					}
 					if ($a['status'] !== 'approved') {
 						$requested = $a['kind'];
+						continue;
+					}
+					if (isset($a['minutes'])) {
+						// a few hours of flex time: still a working day, the plan just needs less of it
+						$flexMin = min($soll, (int)$a['minutes']);
+						$soll -= $flexMin;
 						continue;
 					}
 					$credit = in_array($a['kind'], Balance::CREDIT_KINDS, true);
@@ -137,7 +144,7 @@ final class Elastic {
 				}
 			}
 			$u = $usual['week'][$i];
-			$x = ['day' => $d, 'kind' => $kind, 'label' => $label, 'requested' => $requested, 'soll' => $soll, 'state' => 'open',
+			$x = ['day' => $d, 'kind' => $kind, 'label' => $label, 'requested' => $requested, 'flexMin' => $flexMin, 'soll' => $soll, 'state' => 'open',
 				'net' => 0, 'start' => null, 'end' => null, 'pause' => 0, 'missing' => false,
 				'usualStart' => $u['start'], 'usualPause' => $u['pause'], 'usualSource' => $u['source']];
 			$b = $booked[$d] ?? null;

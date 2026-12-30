@@ -117,7 +117,7 @@ class CalendarService {
 				return null;
 			}
 			$uid = Ics::uid('abs', (int)$a->getId());
-			$summary = Messages::kind($a->getKind(), $lang);
+			$summary = Messages::kind($a->getKind(), $lang, $a->getFlexMin());
 			$ics = Ics::absence($uid, $summary, $a->getFromDay(), $a->getToDay(), $this->time->getTime(), Messages::misc('auto', $lang));
 			$this->put($cal, 'tg-abs-' . $a->getId() . '.ics', $ics);
 			return $uid;

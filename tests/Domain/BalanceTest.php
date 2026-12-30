@@ -221,4 +221,22 @@ final class BalanceTest extends TestCase {
 		$this->assertSame($jan['payoutMin'], $a['split']['payoutTotalMin']);
 		$this->assertSame($a['balanceMin'], $a['split']['accountBalanceMin'] + $a['split']['payoutTotalMin']);
 	}
+
+	public function testFlexDayLowersTheBalanceOnlyOnWorkingDays(): void {
+		$flex = [['id' => 1, 'kind' => 'flex', 'fromDay' => '2026-12-11', 'toDay' => '2026-12-11', 'minutes' => null]];
+		// 30 h on Monday to Friday: the free Friday costs a day; 30 h on Monday to Thursday: Friday is free anyway
+		$this->assertSame(-360, Balance::account('2026-12-11', '2026-12-11', 1800, 31, 'BE', [], $flex)['balanceMin']);
+		$this->assertSame(0, Balance::account('2026-12-11', '2026-12-11', 1800, 15, 'BE', [], $flex)['balanceMin']);
+		$this->assertSame(360, Balance::flexCost('2026-12-11', '2026-12-13', null, 1800, 31, []));
+		$this->assertSame(0, Balance::flexCost('2026-12-11', '2026-12-13', null, 1800, 15, []));
+		$this->assertSame(0, Balance::flexCost('2026-12-25', '2026-12-25', null, 2400, 31, ['2026-12-25' => 'christmas1']));
+	}
+
+	public function testFlexHoursAreNotDeductedTwice(): void {
+		$flex = [['id' => 1, 'kind' => 'flex', 'fromDay' => '2026-12-10', 'toDay' => '2026-12-10', 'minutes' => 180]];
+		// target 7:30, went home three hours early
+		$this->assertSame(-180, Balance::account('2026-12-10', '2026-12-10', 2250, 31, 'BE', ['2026-12-10' => 270], $flex)['balanceMin']);
+		$this->assertSame(180, Balance::flexCost('2026-12-10', '2026-12-10', 180, 2250, 31, []));
+		$this->assertSame(['2026-12-10' => ['kind' => 'flex', 'id' => 1, 'minutes' => 180]], Balance::expandAbsences($flex, '2026-12-01', '2026-12-31'));
+	}
 }

@@ -28,6 +28,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setNote(?string $note)
  * @method ?string getCalendarUid()
  * @method void setCalendarUid(?string $calendarUid)
+ * @method ?int getFlexMin()
+ * @method void setFlexMin(?int $flexMin)
  * @method ?int getCreatedAt()
  * @method void setCreatedAt(?int $createdAt)
  */
@@ -41,6 +43,8 @@ class Absence extends Entity {
 	protected ?int $decidedAt = null;
 	protected ?string $note = null;
 	protected ?string $calendarUid = null;
+	/** flex time of a few hours in minutes, null = whole days */
+	protected ?int $flexMin = null;
 	protected ?int $createdAt = null;
 
 	public function __construct() {
@@ -53,6 +57,7 @@ class Absence extends Entity {
 		$this->addType('decidedAt', 'integer');
 		$this->addType('note', 'string');
 		$this->addType('calendarUid', 'string');
+		$this->addType('flexMin', 'integer');
 		$this->addType('createdAt', 'integer');
 	}
 }

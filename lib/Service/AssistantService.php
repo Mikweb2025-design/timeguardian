@@ -41,7 +41,7 @@ class AssistantService {
 		$rows = array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $from, $today));
 		$abs = [];
 		foreach ($this->absences->findOverlapping([$uid], $from, $today) as $a) {
-			if (in_array($a->getStatus(), ['approved', 'pending'], true)) {
+			if ($a->getFlexMin() === null && in_array($a->getStatus(), ['approved', 'pending'], true)) {
 				$abs[] = ['id' => (int)$a->getId(), 'kind' => (string)$a->getKind(), 'fromDay' => (string)$a->getFromDay(), 'toDay' => (string)$a->getToDay()];
 			}
 		}

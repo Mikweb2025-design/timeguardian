@@ -33,6 +33,11 @@ class AbsenceController extends BaseController {
 	}
 
 	#[NoAdminRequired]
+	public function flex(?string $from = null, ?string $to = null): Response {
+		return $this->run(fn () => $this->absences->flexPreview($this->access->requireMember(), $from, $to));
+	}
+
+	#[NoAdminRequired]
 	public function create(): Response {
 		return $this->run(fn () => ['absence' => $this->absences->create($this->access->requireMember(), $this->body())], Http::STATUS_CREATED);
 	}

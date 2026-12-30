@@ -9,6 +9,7 @@ namespace OCA\TimeGuardian\Service;
 
 use OCA\TimeGuardian\Db\Absence;
 use OCA\TimeGuardian\Db\AbsenceMapper;
+use OCA\TimeGuardian\Domain\Balance;
 use OCA\TimeGuardian\Domain\Dates;
 use OCA\TimeGuardian\Domain\Holidays;
 use OCA\TimeGuardian\Domain\Sanitize;
@@ -46,6 +47,20 @@ class AbsenceService {
 		return $n;
 	}
 
+	/** minutes flex time takes from the time account (0 = no working day in the period) */
+	private function flexCost(string $uid, string $from, string $to, ?int $minutes): int {
+		$c = $this->userConf->get($uid);
+		return Balance::flexCost($from, $to, $minutes, (int)$c['weeklyMin'], (int)$c['daysMask'], Holidays::inRange($from, $to, $this->userConf->stateOf($uid)));
+	}
+
+	/** what a flex request would take from the own time account, for the form */
+	public function flexPreview(string $uid, mixed $from, mixed $to): array {
+		if (!Dates::validDay($from) || !Dates::validDay($to) || $to < $from || Dates::diff($from, $to) >= 60) {
+			throw new TgException('validation', ['date']);
+		}
+		return ['flexMin' => $this->flexCost($uid, $from, $to, null)];
+	}
+
 	public function view(Absence $a): array {
 		return [
 			'id' => (int)$a->getId(),
@@ -55,6 +70,8 @@ class AbsenceService {
 			'fromDay' => $a->getFromDay(),
 			'toDay' => $a->getToDay(),
 			'days' => $this->workingDays($a),
+			'minutes' => $a->getFlexMin(),
+			'flexMin' => $a->getKind() === 'flex' ? $this->flexCost($a->getUid(), $a->getFromDay(), $a->getToDay(), $a->getFlexMin()) : null,
 			'status' => $a->getStatus(),
 			'decidedBy' => $a->getDecidedBy(),
 			'decidedAt' => Dates::isoOrNull($a->getDecidedAt()),
@@ -94,6 +111,19 @@ class AbsenceService {
 			throw new TgException('validation', $v['errors']);
 		}
 		$x = $v['absence'];
+		if ($x['kind'] === 'flex') {
+			// nothing to take off on days without a target: say so instead of approving something without effect
+			$soll = $this->flexCost($uid, $x['fromDay'], $x['toDay'], null);
+			if ($soll === 0) {
+				throw new TgException('validation', ['free']);
+			}
+			if ($x['minutes'] !== null && $x['minutes'] > $soll) {
+				throw new TgException('validation', ['minutes']);
+			}
+			if ($x['minutes'] === $soll) {
+				$x['minutes'] = null; // the whole day
+			}
+		}
 		$this->signoffs->assertUnlocked($uid, $x['fromDay'], $x['toDay']);
 		foreach ($this->absences->findOverlapping([$uid], $x['fromDay'], $x['toDay']) as $o) {
 			if ($o->getStatus() !== 'rejected') {
@@ -109,6 +139,7 @@ class AbsenceService {
 		$a->setToDay($x['toDay']);
 		$a->setStatus('pending');
 		$a->setNote($x['note']);
+		$a->setFlexMin($x['minutes']);
 		$a->setCreatedAt($now);
 		/** @var Absence $a */
 		$a = $this->absences->insert($a);

@@ -119,6 +119,10 @@ final class Forecast {
 			if ($soll > 0 && $absence !== null && in_array($absence['kind'], Balance::CREDIT_KINDS, true)) {
 				// approved vacation, sick leave or business trip: the target counts as fulfilled
 				$creditMin += $soll;
+			} elseif ($soll > 0 && isset($absence['minutes'])) {
+				// flex time of a few hours: a working day that ends short by that much
+				$workDays++;
+				$balance += $delta - min($absence['minutes'], $soll);
 			} elseif ($absence !== null) {
 				// approved flex time: the target stays open, nobody works and the balance drops
 				$balance -= $soll;

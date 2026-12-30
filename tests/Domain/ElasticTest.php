@@ -86,4 +86,12 @@ class ElasticTest extends TestCase {
 		$this->assertSame(['earliest' => 720, 'latest' => 1440], $late);
 		$this->assertTrue(Elastic::MAX_WINDOW === 780);
 	}
+
+	public function testFlexHoursShortenTheDay(): void {
+		$a = ['kind' => 'flex', 'fromDay' => '2026-12-29', 'toDay' => '2026-12-29', 'minutes' => 180];
+		$w = $this->week(['absences' => [$a + ['status' => 'approved']]]);
+		$this->assertSame(['work', 300, 180], [$w['days'][1]['kind'], $w['days'][1]['soll'], $w['days'][1]['flexMin']]);
+		$p = $this->week(['absences' => [$a + ['status' => 'pending']]]);
+		$this->assertSame([480, 0, 'flex'], [$p['days'][1]['soll'], $p['days'][1]['flexMin'], $p['days'][1]['requested']]);
+	}
 }

@@ -94,7 +94,7 @@ class ExportService {
 			if ($d['holiday'] !== null) {
 				$hol++;
 			}
-			if ($d['absence'] !== null && ($d['sollMin'] > 0)) {
+			if ($d['absence'] !== null && $d['sollMin'] > 0 && !isset($d['absence']['minutes'])) {
 				$cnt[$d['absence']['kind']]++;
 			}
 		}
@@ -219,7 +219,7 @@ class ExportService {
 			'entries' => $entries,
 			'stamps' => array_map(fn ($s) => ['at' => Dates::iso((int)$s->getAtTs()), 'action' => $s->getAction(), 'source' => $s->getSource(), 'deviceId' => $s->getDeviceId()], $this->stamps->findAllOfUser($uid)),
 			'devices' => $this->deviceService->list($uid),
-			'absences' => array_map(fn ($a) => ['kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay(), 'status' => $a->getStatus(), 'decidedBy' => $a->getDecidedBy(), 'note' => $a->getNote()], $this->absences->findAllOfUser($uid)),
+			'absences' => array_map(fn ($a) => ['kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay(), 'minutes' => $a->getFlexMin(), 'status' => $a->getStatus(), 'decidedBy' => $a->getDecidedBy(), 'note' => $a->getNote()], $this->absences->findAllOfUser($uid)),
 			'corrections' => array_map(fn ($c) => ['entryId' => $c->getEntryId(), 'reason' => $c->getReason(), 'status' => $c->getStatus(), 'decidedBy' => $c->getDecidedBy()], $this->corrections->findOfUser($uid)),
 			'violations' => array_map(fn ($v) => $v->toRow(), $this->violations->findRange($uid, '0000-01-01', '9999-12-31')),
 			'monthSignoffs' => $this->signoffs->allOfUser($uid),

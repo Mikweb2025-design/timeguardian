@@ -40,7 +40,9 @@ class PresenceService {
 		$today = Tz::day($now, $this->config->tz());
 		$abs = [];
 		foreach ($this->absences->findOverlapping($uids, $today, $today, 'approved') as $a) {
-			$abs[(string)$a->getUid()] = (string)$a->getKind();
+			if ($a->getFlexMin() === null) {
+				$abs[(string)$a->getUid()] = (string)$a->getKind();
+			}
 		}
 		$people = [];
 		foreach ($uids as $u) {

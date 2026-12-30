@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.0] - 2026-12-30
+
+* **Gleitzeit in Stunden.** Bei *Abwesenheiten → Gleitzeit* gibt es jetzt „Nur Stunden“, z. B. `3` oder `2:30`, wenn jemand früher gehen möchte. Der Chef sieht und genehmigt die Stunden. Gestempelt wird, was wirklich gearbeitet wurde; die fehlenden Stunden gehen dadurch vom Zeitkonto ab, nicht doppelt. Die Person gilt an dem Tag weiter als anwesend.
+* **Gleitzeit an freien Tagen wird erklärt.** Wer Gleitzeit für einen Tag beantragt, der laut Person kein Arbeitstag oder ein Feiertag ist (Soll 0), bekommt jetzt einen klaren Hinweis statt eines Antrags ohne Wirkung. Schon genehmigte Tage dieser Art tragen in Woche und Monat den Vermerk „kein Arbeitstag, kein Abzug“.
+* Das Formular zeigt vor dem Senden, wie viel vom Zeitkonto abgeht; die Listen zeigen bei Gleitzeit Stunden statt Tagen.
+* Stundenzettel, Kalendereintrag, Benachrichtigung, Prognose, elastische Woche und Brückentage-Planer berücksichtigen die Stunden. In der Lohn-CSV zählt `flex_days` nur ganze Tage.
+* Eine neue, leere Datenbankspalte, neuer Endpunkt `GET /api/absences/flex`. Deutsch, Englisch, Italienisch.
+
 ## [0.11.0] - 2026-12-29
 
 * **Überstunden-Übertrag je Person.** Chefs tragen unter *Team → Person* ein, wie viele Überstunden jemand ins laufende oder nächste Jahr mitnimmt (`12:30`, `12,5` oder `-4:15` für Minusstunden). Der Wert ist der Startsaldo des Zeitkontos am 1. Januar und ersetzt alles, was vorher gezählt wurde. So lässt sich die App zum Jahreswechsel mit den vorhandenen Überstunden einführen. Ohne Eintrag läuft der Saldo wie bisher automatisch weiter.

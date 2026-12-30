@@ -62,11 +62,11 @@ class ReportService {
 		return [$from, $to];
 	}
 
-	/** @return list<array{id:int,kind:string,fromDay:string,toDay:string}> */
+	/** @return list<array{id:int,kind:string,fromDay:string,toDay:string,minutes:?int}> */
 	private function approved(string $uid, string $from, string $to): array {
 		$out = [];
 		foreach ($this->absences->findOverlapping([$uid], $from, $to, 'approved') as $a) {
-			$out[] = ['id' => (int)$a->getId(), 'kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay()];
+			$out[] = ['id' => (int)$a->getId(), 'kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay(), 'minutes' => $a->getFlexMin()];
 		}
 		return $out;
 	}

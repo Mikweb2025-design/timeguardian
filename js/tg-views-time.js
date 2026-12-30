@@ -19,7 +19,13 @@
     if (v.some(function (x) { return x.level === 'verstoss'; })) { return 'bad'; }
     return v.length ? 'hint' : '';
   }
-  function kindLabel(k) { return t('kind_' + k); }
+  function kindLabel(k, min) { return t('kind_' + k) + (min ? ' ' + F.hm(min) : ''); }
+  // Gleitzeit an einem Tag ohne Soll bewirkt nichts: das steht am Tag, damit niemand auf einen Abzug wartet
+  function absencePill(d) {
+    var a = d.absence;
+    if (a.kind === 'flex' && !d.sollMin) { return M.pill(t('flex_free'), 'info'); }
+    return M.pill(kindLabel(a.kind, a.minutes), 'info');
+  }
 
   /* Eintragszeile mit Aktionen */
   function entryLine(e, onChange) {
@@ -260,15 +266,15 @@
   function weekDays(wk, ctx) {
     var names = F.dayNames(), today = F.today();
     return wk.days.map(function (d, i) {
-      return { date: d.day, label: names[i], net: d.netMin, flag: dayFlag(d), absent: !!(d.absence || d.holiday), today: d.day === today, weekend: i >= 5,
-        tip: names[i] + ' ' + F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind) : '') };
+      return { date: d.day, label: names[i], net: d.netMin, flag: dayFlag(d), absent: !!((d.absence && !d.absence.minutes) || d.holiday), today: d.day === today, weekend: i >= 5,
+        tip: names[i] + ' ' + F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind, d.absence.minutes) : '') };
     });
   }
   function dayTableRows(days, ctx) {
     return days.filter(function (d) { return d.entries.length || d.holiday || d.absence || d.violations.length || d.sollMin; }).map(function (d) {
       var badges = [];
       if (d.holiday) { badges.push(M.pill(d.holiday.name, 'info')); }
-      if (d.absence) { badges.push(M.pill(kindLabel(d.absence.kind), 'info')); }
+      if (d.absence) { badges.push(absencePill(d)); }
       (d.violations || []).forEach(function (v) { badges.push(M.pill(t('rule_short_' + v.rule), v.level === 'verstoss' ? 'bad' : 'warn')); });
       var delta = d.deltaMin;
       return { cls: (d.isToday ? 'is-today ' : '') + (dayFlag(d) === 'bad' ? 'is-bad' : ''), cells: [
@@ -334,7 +340,7 @@
       var today = F.today();
       var items = mo.days.map(function (d) {
         var dn = F.dayNames()[d.dow];
-        return { date: d.day, label: String(+d.day.slice(8)), net: d.netMin, flag: dayFlag(d), absent: !!(d.absence || d.holiday), today: d.day === today, weekend: d.dow >= 5, tip: dn + ' ' + F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind) : '') };
+        return { date: d.day, label: String(+d.day.slice(8)), net: d.netMin, flag: dayFlag(d), absent: !!((d.absence && !d.absence.minutes) || d.holiday), today: d.day === today, weekend: d.dow >= 5, tip: dn + ' ' + F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind, d.absence.minutes) : '') };
       });
       wrap.appendChild(M.card(t('chart_hours'), [h('div', { 'class': 'tg-chartbox tg-chartbox--scroll' }, TG.charts.bars(items, { W: 760, H: 250, dayTarget: 480, dayLimit: 600, showValues: false, maxBar: 18, fill: 0.7, label: t('chart_hours') + ' ' + label })), chartLegend()]));
       if (mo.byProject && mo.byProject.length) {

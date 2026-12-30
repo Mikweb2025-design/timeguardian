@@ -107,4 +107,11 @@ class ForecastTest extends TestCase {
 		self::assertSame(3, $r['workDays']);
 		self::assertSame(180, $r['endBalanceMin']);
 	}
+
+	public function testFlexHoursCostTheHoursAndTheDayIsStillWorked(): void {
+		$a = [['id' => 1, 'kind' => 'flex', 'fromDay' => '2026-12-22', 'toDay' => '2026-12-22', 'minutes' => 180]];
+		$r = Forecast::project('2026-12-21', '2026-12-27', 600, 2400, self::MASK, [], $a);
+		self::assertSame(420, $r['endBalanceMin']);
+		self::assertSame(5, $r['workDays']);
+	}
 }

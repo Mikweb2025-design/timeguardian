@@ -60,7 +60,7 @@ class ElasticService {
 		}
 		$abs = [];
 		foreach ($this->absences->findOverlapping([$uid], $monday, $sunday) as $a) {
-			$abs[] = ['kind' => (string)$a->getKind(), 'fromDay' => (string)$a->getFromDay(), 'toDay' => (string)$a->getToDay(), 'status' => (string)$a->getStatus()];
+			$abs[] = ['kind' => (string)$a->getKind(), 'fromDay' => (string)$a->getFromDay(), 'toDay' => (string)$a->getToDay(), 'status' => (string)$a->getStatus(), 'minutes' => $a->getFlexMin()];
 		}
 		$state = $this->status->state($uid);
 		$pauseSince = $state['state'] === PunchMachine::ON_PAUSE && $state['pauseSince'] !== null

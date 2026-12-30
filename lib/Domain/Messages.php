@@ -89,7 +89,7 @@ final class Messages {
 			'month_open_entry' => 'In diesem Monat läuft noch eine Buchung ohne Ende. Bitte zuerst korrigieren.',
 			'location' => 'Bitte den Arbeitsort wählen (Homeoffice, Kunde, Dienstreise).', 'project_same' => 'Das ist schon das aktuelle Projekt.',
 			'code' => 'Projektnummer ungültig (1 bis 32 Zeichen, Buchstaben, Ziffern, . _ - /).', 'code_taken' => 'Diese Projektnummer gibt es schon.', 'name' => 'Name fehlt.',
-			'vacDays' => 'Urlaubstage ungültig (0 bis 100).', 'entryDay' => 'Eintrittsdatum ungültig.', 'exitDay' => 'Austrittsdatum ungültig.', 'carry' => 'Übertrag ungültig.', 'otCarry' => 'Überstunden-Übertrag ungültig (höchstens 2000 Stunden).', 'year' => 'Jahr ungültig.',
+			'vacDays' => 'Urlaubstage ungültig (0 bis 100).', 'entryDay' => 'Eintrittsdatum ungültig.', 'exitDay' => 'Austrittsdatum ungültig.', 'carry' => 'Übertrag ungültig.', 'free' => 'In diesem Zeitraum hast du keinen Arbeitstag (Soll 0), es gibt nichts abzuziehen', 'minutes' => 'Bitte Stunden eingeben, höchstens das Soll des Tages', 'otCarry' => 'Überstunden-Übertrag ungültig (höchstens 2000 Stunden).', 'year' => 'Jahr ungültig.',
 			'vacationDays' => 'Urlaubstage ungültig (0 bis 100).', 'vacationExpiry' => 'Verfallsdatum ungültig (MM-TT).', 'ym' => 'Monat ungültig.', 'state' => 'Bundesland ungültig.', 'remoteOk' => 'Wert ungültig.', 'payrollNo' => 'Personalnummer ungültig (bis 20 Zeichen: Buchstaben, Ziffern, . / -).', 'wageTypes' => 'Lohnart ungültig (1 bis 6 Ziffern).',
 		],
 		'en' => [
@@ -125,7 +125,7 @@ final class Messages {
 			'month_open_entry' => 'An entry without an end is still running in this month. Please correct it first.',
 			'location' => 'Please choose the place of work (home office, customer, business trip).', 'project_same' => 'That is already the current project.',
 			'code' => 'Invalid project code (1 to 32 characters, letters, digits, . _ - /).', 'code_taken' => 'This project code already exists.', 'name' => 'Name missing.',
-			'vacDays' => 'Invalid vacation days (0 to 100).', 'entryDay' => 'Invalid start date.', 'exitDay' => 'Invalid leaving date.', 'carry' => 'Invalid carry-over.', 'otCarry' => 'Invalid overtime carry-over (2000 hours at most).', 'year' => 'Invalid year.',
+			'vacDays' => 'Invalid vacation days (0 to 100).', 'entryDay' => 'Invalid start date.', 'exitDay' => 'Invalid leaving date.', 'carry' => 'Invalid carry-over.', 'free' => 'There is no working day in this period (target 0), nothing to take off', 'minutes' => 'Please enter hours, at most the target of the day', 'otCarry' => 'Invalid overtime carry-over (2000 hours at most).', 'year' => 'Invalid year.',
 			'vacationDays' => 'Invalid vacation days (0 to 100).', 'vacationExpiry' => 'Invalid expiry date (MM-DD).', 'ym' => 'Invalid month.', 'state' => 'Invalid federal state.', 'remoteOk' => 'Invalid value.', 'payrollNo' => 'Invalid personnel number (up to 20 characters: letters, digits, . / -).', 'wageTypes' => 'Invalid wage type (1 to 6 digits).',
 		],
 		'it' => [
@@ -161,7 +161,7 @@ final class Messages {
 			'month_open_entry' => 'In questo mese c\'è ancora una registrazione senza fine. Correggila prima.',
 			'location' => 'Scegli il luogo di lavoro (smart working, cliente, trasferta).', 'project_same' => 'È già il progetto attuale.',
 			'code' => 'Codice progetto non valido (da 1 a 32 caratteri, lettere, cifre, . _ - /).', 'code_taken' => 'Questo codice progetto esiste già.', 'name' => 'Nome mancante.',
-			'vacDays' => 'Giorni di ferie non validi (da 0 a 100).', 'entryDay' => 'Data di assunzione non valida.', 'exitDay' => 'Data di uscita non valida.', 'carry' => 'Riporto non valido.', 'otCarry' => 'Riporto straordinari non valido (al massimo 2000 ore).', 'year' => 'Anno non valido.',
+			'vacDays' => 'Giorni di ferie non validi (da 0 a 100).', 'entryDay' => 'Data di assunzione non valida.', 'exitDay' => 'Data di uscita non valida.', 'carry' => 'Riporto non valido.', 'free' => 'In questo periodo non ci sono giorni lavorativi (obiettivo 0), nulla da togliere', 'minutes' => 'Inserisci le ore, al massimo l’obiettivo del giorno', 'otCarry' => 'Riporto straordinari non valido (al massimo 2000 ore).', 'year' => 'Anno non valido.',
 			'vacationDays' => 'Giorni di ferie non validi (da 0 a 100).', 'vacationExpiry' => 'Data di scadenza non valida (MM-GG).', 'ym' => 'Mese non valido.', 'state' => 'Land non valido.', 'remoteOk' => 'Valore non valido.', 'payrollNo' => 'Matricola non valida (fino a 20 caratteri: lettere, cifre, . / -).', 'wageTypes' => 'Voce paga non valida (da 1 a 6 cifre).',
 		],
 	];
@@ -265,8 +265,9 @@ final class Messages {
 		return self::HOLIDAY[self::lang($lang)][$key] ?? $key;
 	}
 
-	public static function kind(string $kind, string $lang): string {
-		return self::KIND[self::lang($lang)][$kind] ?? $kind;
+	/** @param ?int $minutes flex time of a few hours: "Gleitzeit (3:00 h)" */
+	public static function kind(string $kind, string $lang, ?int $minutes = null): string {
+		return (self::KIND[self::lang($lang)][$kind] ?? $kind) . ($minutes === null ? '' : sprintf(' (%d:%02d h)', intdiv($minutes, 60), $minutes % 60));
 	}
 
 	/** @param array<string,string|int> $params @return array{0:string,1:string} title, message */

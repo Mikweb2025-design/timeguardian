@@ -97,7 +97,7 @@ class EffectsService {
 		$name = $this->access->displayName($a->getUid());
 		foreach ($this->decidersFor($a->getUid()) as $chef) {
 			$this->safe('notify absence request', fn () => $this->notifications->send($chef, 'absence_request', [
-				'name' => $name, 'kind' => $a->getKind(), 'from' => $a->getFromDay(), 'to' => $a->getToDay(),
+				'name' => $name, 'kind' => $a->getKind(), 'from' => $a->getFromDay(), 'to' => $a->getToDay(), 'minutes' => $a->getFlexMin(),
 			], 'absence', (string)$a->getId(), 'timeguardian.page.index', '#/absences'));
 		}
 	}
@@ -109,12 +109,12 @@ class EffectsService {
 		$this->safe('dismiss absence request', fn () => $this->notifications->dismissForAll($this->access->chefUids(), 'absence', (string)$a->getId()));
 		$approved = $a->getStatus() === 'approved';
 		$this->safe('notify absence decision', fn () => $this->notifications->send($a->getUid(), $approved ? 'absence_approved' : 'absence_rejected', [
-			'name' => $name, 'kind' => $a->getKind(), 'from' => $a->getFromDay(), 'to' => $a->getToDay(),
+			'name' => $name, 'kind' => $a->getKind(), 'from' => $a->getFromDay(), 'to' => $a->getToDay(), 'minutes' => $a->getFlexMin(),
 		], 'absence_decision', (string)$a->getId(), 'timeguardian.page.index', '#/absences'));
 		if ($approved) {
 			$eventUid = $this->calendar->syncAbsence($a, $name, $this->userConf->langOf($a->getUid()));
 			$this->safe('webhook absence', fn () => $this->webhook->emit('absence.approved', [
-				'uid' => $a->getUid(), 'name' => $name, 'kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay(), 'decidedBy' => $decider,
+				'uid' => $a->getUid(), 'name' => $name, 'kind' => $a->getKind(), 'fromDay' => $a->getFromDay(), 'toDay' => $a->getToDay(), 'minutes' => $a->getFlexMin(), 'decidedBy' => $decider,
 			]));
 		}
 		return $eventUid;

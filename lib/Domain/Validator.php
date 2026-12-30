@@ -148,7 +148,7 @@ final class Validator {
 
 	/**
 	 * Absence request.
-	 * @return array{ok:bool,errors:list<string>,absence:array{kind:string,fromDay:string,toDay:string,note:?string}}
+	 * @return array{ok:bool,errors:list<string>,absence:array{kind:string,fromDay:string,toDay:string,minutes:?int,note:?string}}
 	 */
 	public static function absence(array $in, string $today): array {
 		$err = [];
@@ -167,7 +167,19 @@ final class Validator {
 		} elseif (Dates::diff($from, $to) >= 60) {
 			$err[] = 'long';
 		}
-		return ['ok' => $err === [], 'errors' => $err, 'absence' => ['kind' => $kind, 'fromDay' => $from, 'toDay' => $to, 'note' => Sanitize::textOrNull($in['note'] ?? null, 255)]];
+		// only flex time can be a part of a day, and then of exactly one day
+		$min = $in['minutes'] ?? null;
+		if ($min === '') {
+			$min = null;
+		}
+		if (is_string($min) && preg_match('/^[0-9]{1,4}$/', $min) === 1) {
+			$min = (int)$min;
+		}
+		if ($min !== null && (!is_int($min) || $min < 1 || $min > 1440 || $kind !== 'flex' || $from !== $to)) {
+			$err[] = 'minutes';
+			$min = null;
+		}
+		return ['ok' => $err === [], 'errors' => $err, 'absence' => ['kind' => $kind, 'fromDay' => $from, 'toDay' => $to, 'minutes' => $min, 'note' => Sanitize::textOrNull($in['note'] ?? null, 255)]];
 	}
 
 	/** @return array{ok:bool,errors:list<string>,reason:string} */

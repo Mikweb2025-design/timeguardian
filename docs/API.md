@@ -334,13 +334,20 @@ after 10 failures within an hour further code attempts answer `rate_limited` unt
 `mine` (default): own. `pending`: managers, requests waiting for a decision. `team`: managers, all team absences in the range.
 ```json
 { "absences": [ { "id": 3, "uid": "anna", "name": "Anna Weber", "kind": "vacation", "fromDay": "2026-12-21",
-  "toDay": "2026-12-31", "days": 7, "status": "pending", "decidedBy": null, "decidedAt": null, "note": null,
+  "toDay": "2026-12-31", "days": 7, "minutes": null, "flexMin": null, "status": "pending", "decidedBy": null, "decidedAt": null, "note": null,
   "createdAt": "...Z" } ] }
 ```
 `kind`: `vacation | sick | flex | trip`; `status`: `pending | approved | rejected`; `days` = working days in the range (mask, no holidays).
+Flex time (since 0.12): `minutes` = only these minutes of one day (null = whole days), `flexMin` = what it takes from the time account,
+0 when the range has no working day.
+
+### `GET /api/absences/flex?from=&to=` (since 0.12) -> `{"flexMin": 450}`
+Target minutes a flex request over this range would leave open (own account).
 
 ### `POST /api/absences`
 `{"kind":"vacation","fromDay":"2026-12-21","toDay":"2026-12-31","note":"optional"}` -> `201 {"absence": {...}}`. Managers are notified.
+With `"kind":"flex"` optionally `"minutes":180` for a few hours of one day (at most the target of that day). Flex time on days without a
+target is refused (`400`, field `free`). Hours are not deducted a second time: the day is booked as worked and simply ends short.
 Range: from at most 90 days back, to at most 365 days ahead, at most 60 days.
 
 ### `DELETE /api/absences/{id}` own, pending or approved (removes the calendar entry) -> `{"deleted": true}`

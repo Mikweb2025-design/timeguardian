@@ -141,7 +141,7 @@ final class Timesheet {
 				$notes[] = (string)$d['holiday']['name'];
 			}
 			if (!empty($d['absence'])) {
-				$notes[] = Messages::kind((string)$d['absence']['kind'], $lang);
+				$notes[] = Messages::kind((string)$d['absence']['kind'], $lang, $d['absence']['minutes'] ?? null);
 			}
 			$locs = [];
 			$projs = [];

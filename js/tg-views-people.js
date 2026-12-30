@@ -11,6 +11,8 @@
 
   function listOf(raw, key) { return TG.model.list(raw, key); }
   function rangeText(a) { return a.fromDay === a.toDay ? F.day(a.fromDay) : F.day(a.fromDay) + ' – ' + F.day(a.toDay); }
+  // Gleitzeit in Stunden (was vom Zeitkonto abgeht), alles andere in Tagen
+  function amountText(a) { return a.kind !== 'flex' || a.flexMin == null ? t('days_n', { n: a.days }) : a.flexMin ? F.hm(a.flexMin) : t('flex_none'); }
   function noteDialog(title, label, okLabel, danger) {
     var inp = h('textarea', { rows: '2', maxlength: '300', 'class': 'tg-input' });
     return ui.modal(title, ui.field(label, inp), [{ label: t('cancel'), value: null }, { label: okLabel, primary: !danger, danger: !!danger, value: function () { return inp.value.trim(); } }]);
@@ -31,7 +33,7 @@
         var pl = h('ul', { 'class': 'tg-reqs' });
         pending.forEach(function (a) {
           pl.appendChild(h('li', { 'class': 'tg-req' },
-            h('div', { 'class': 'tg-req__main' }, h('b', null, a.name || a.uid), M.pill(VT().kindLabel(a.kind), 'info'), h('span', null, rangeText(a) + ' · ' + t('days_n', { n: a.days })), a.note ? h('div', { 'class': 'tg-muted' }, a.note) : null),
+            h('div', { 'class': 'tg-req__main' }, h('b', null, a.name || a.uid), M.pill(VT().kindLabel(a.kind), 'info'), h('span', null, rangeText(a) + ' · ' + amountText(a)), a.note ? h('div', { 'class': 'tg-muted' }, a.note) : null),
             h('div', { 'class': 'tg-req__act' }, M.btn(t('approve'), 'check', function () { decide(a, 'approve'); }, 'tg-btn--sm tg-btn--primary'), M.btn(t('reject'), 'close', function () { noteDialog(t('reject_t'), t('reject_note'), t('reject'), true).then(function (n) { if (n !== null) { decide(a, 'reject', n); } }); }, 'tg-btn--sm'))));
         });
         wrap.appendChild(M.card(t('abs_pending'), pending.length ? pl : M.empty(t('abs_none_pending'), 'check')));
@@ -45,10 +47,30 @@
       var note = h('input', { type: 'text', maxlength: '255', 'class': 'tg-input', autocomplete: 'off' });
       var err = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
       from.addEventListener('change', function () { if (to.value < from.value) { to.value = from.value; } });
+      // Gleitzeit: ganze Tage oder nur Stunden an einem Tag, mit Vorschau des Abzugs
+      var part = ui.select([['day', t('flex_whole')], ['hours', t('flex_hours')]], 'day', { 'class': 'tg-input' });
+      var hours = h('input', { type: 'text', inputmode: 'text', maxlength: '6', placeholder: t('flex_ph'), 'class': 'tg-input', autocomplete: 'off' });
+      var toField = ui.field(t('abs_to'), to), hoursField = ui.field(t('flex_amount'), hours), info = h('p', { 'class': 'tg-hint', 'aria-live': 'polite' });
+      var flexRow = h('div', { 'class': 'tg-row3' }, ui.field(t('flex_part'), part), hoursField), seq = 0;
+      function partial() { return kind.value === 'flex' && part.value === 'hours'; }
+      function showFlex() {
+        var isFlex = kind.value === 'flex', my = ++seq;
+        flexRow.hidden = info.hidden = !isFlex; toField.hidden = partial(); hoursField.hidden = !partial();
+        if (!isFlex || !from.value) { return; }
+        api.flexCost(from.value, partial() ? from.value : to.value || from.value).then(function (r) {
+          if (my !== seq) { return; }
+          info.textContent = !r.flexMin ? t('f_abs_free') : partial() ? t('flex_info_hours', { time: F.hm(r.flexMin) }) : t('flex_info_day', { time: F.hm(r.flexMin) });
+        }, function () { if (my === seq) { info.textContent = ''; } });
+      }
+      [kind, part, from, to].forEach(function (el) { el.addEventListener('change', showFlex); });
+      showFlex();
       var submit = h('button', { type: 'submit', 'class': 'tg-btn tg-btn--primary' }, ui.icon('plus', 18), t('abs_send'));
       var form = h('form', { 'class': 'tg-form tg-form--wide', onsubmit: function (e) {
-        e.preventDefault(); err.setAttribute('hidden', ''); submit.disabled = true;
-        api.addAbsence({ kind: kind.value, fromDay: from.value, toDay: to.value, note: note.value.trim() || undefined }).then(function (r) {
+        e.preventDefault(); err.setAttribute('hidden', '');
+        var min = partial() ? core.parseHours(hours.value) : null;
+        if (partial() && !(min > 0)) { err.textContent = t('f_abs_minutes'); err.removeAttribute('hidden'); hours.focus(); return; }
+        submit.disabled = true;
+        api.addAbsence({ kind: kind.value, fromDay: from.value, toDay: partial() ? from.value : to.value, minutes: min || undefined, note: note.value.trim() || undefined }).then(function (r) {
           var w = r && r.absence && r.absence.vacationWarning;
           if (w && w.exceeds) { ui.toast(t('vac_exceeds', { days: String(w.days), left: String(w.left), year: String(w.year) }), 'warn', 9000); } else { ui.toast(t('abs_sent'), 'ok'); }
           ctx.reload();
@@ -57,7 +79,7 @@
           var m = er && er.data && er.data.fields ? er.data.fields.map(function (f) { return t('f_abs_' + f); }).join(' ') : M.valMsg(er);
           err.textContent = m; err.removeAttribute('hidden');
         });
-      } }, h('div', { 'class': 'tg-row3' }, ui.field(t('abs_kind'), kind), ui.field(t('abs_from'), from), ui.field(t('abs_to'), to)), ui.field(t('f_note_l'), note), err, h('div', null, submit));
+      } }, h('div', { 'class': 'tg-row3' }, ui.field(t('abs_kind'), kind), ui.field(t('abs_from'), from), toField), flexRow, info, ui.field(t('f_note_l'), note), err, h('div', null, submit));
       wrap.appendChild(M.card(t('abs_request'), form));
 
       // Liste
@@ -65,13 +87,13 @@
         var del = (a.status !== 'rejected') ? h('button', { type: 'button', 'class': 'tg-iconbtn tg-iconbtn--danger', title: t('abs_cancel'), 'aria-label': t('abs_cancel'), onclick: function () {
           ui.confirm(t('abs_cancel_t'), t('abs_cancel_p', { range: rangeText(a) }), t('abs_cancel'), t('cancel'), true).then(function (ok) { if (ok) { api.deleteAbsence(a.id).then(function () { ui.toast(t('deleted'), 'ok'); ctx.reload(); }, function (e) { ui.toast(M.valMsg(e), 'err'); }); } });
         } }, ui.icon('trash', 18)) : null;
-        return { cells: [{ node: M.pill(VT().kindLabel(a.kind), 'info') }, rangeText(a), String(a.days), { node: M.pill(t('status_' + a.status), STATUS_TONE[a.status]) }, a.note || '–', { node: del }] };
+        return { cells: [{ node: M.pill(VT().kindLabel(a.kind), 'info') }, rangeText(a), amountText(a), { node: M.pill(t('status_' + a.status), STATUS_TONE[a.status]) }, a.note || '–', { node: del }] };
       });
-      wrap.appendChild(M.card(t('abs_mine'), mine.length ? VT().table([[t('abs_kind')], [t('abs_range')], [t('col_days')], [t('col_status')], [t('f_note_l')], ['']], rows) : M.empty(t('abs_none'), 'sun'), null, 'tg-section--table'));
+      wrap.appendChild(M.card(t('abs_mine'), mine.length ? VT().table([[t('abs_kind')], [t('abs_range')], [t('flex_part')], [t('col_status')], [t('f_note_l')], ['']], rows) : M.empty(t('abs_none'), 'sun'), null, 'tg-section--table'));
 
       if (me.isChef) {
-        var trows = team.map(function (a) { return { cells: [{ node: h('b', null, a.name || a.uid) }, { node: M.pill(VT().kindLabel(a.kind), 'info') }, rangeText(a), String(a.days), { node: M.pill(t('status_' + a.status), STATUS_TONE[a.status]) }] }; });
-        wrap.appendChild(M.card(t('abs_team'), team.length ? VT().table([[t('col_person')], [t('abs_kind')], [t('abs_range')], [t('col_days')], [t('col_status')]], trows) : M.empty(t('abs_none_team'), 'users'), null, 'tg-section--table'));
+        var trows = team.map(function (a) { return { cells: [{ node: h('b', null, a.name || a.uid) }, { node: M.pill(VT().kindLabel(a.kind), 'info') }, rangeText(a), amountText(a), { node: M.pill(t('status_' + a.status), STATUS_TONE[a.status]) }] }; });
+        wrap.appendChild(M.card(t('abs_team'), team.length ? VT().table([[t('col_person')], [t('abs_kind')], [t('abs_range')], [t('flex_part')], [t('col_status')]], trows) : M.empty(t('abs_none_team'), 'users'), null, 'tg-section--table'));
       }
       return wrap;
     });
@@ -161,7 +183,7 @@
     m.then(function () { if (changed) { ctx.reload(); } }); // Salden in der Teamliste auffrischen
     api.teamPerson(p.uid, from, to).then(function (r) {
       var names = F.dayNames(), today = F.today();
-      var days = (r.days || []).map(function (d, i) { return { date: d.day, label: names[i] || '', net: d.netMin, flag: VT().dayFlag(d), absent: !!(d.absence || d.holiday), today: d.day === today, weekend: i >= 5 }; });
+      var days = (r.days || []).map(function (d, i) { return { date: d.day, label: names[i] || '', net: d.netMin, flag: VT().dayFlag(d), absent: !!((d.absence && !d.absence.minutes) || d.holiday), today: d.day === today, weekend: i >= 5 }; });
       var blocks = (r.days || []).map(function (d, i) { return { label: names[i] || '', startMin: d.firstHM ? core.parseClock(d.firstHM) : null, endMin: d.lastHM ? core.parseClock(d.lastHM) : null, flag: VT().dayFlag(d), today: d.day === today, weekend: i >= 5 }; });
       var balKpi = M.kpi(t('balance'), F.sgn((r.account && r.account.balanceMin) || 0));
       var kids = [h('div', { 'class': 'tg-kpis tg-kpis--sm' }, M.kpi(t('col_net'), F.hm(p.netMin)), balKpi, M.kpi(t('state'), t('state_' + ((r.user && r.user.state && r.user.state.state) || 'none'))))];

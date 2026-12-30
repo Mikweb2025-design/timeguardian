@@ -42,6 +42,9 @@ class ViolationService {
 		$rows = Report::rows(array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, Dates::add($wFrom, -1), $wTo)), $tz, $now, false);
 		$absent = [];
 		foreach ($this->absences->findOverlapping([$uid], $wFrom, $wTo, 'approved') as $a) {
+			if ($a->getFlexMin() !== null) {
+				continue; // a few hours of flex time: the person works on that day
+			}
 			for ($d = max($wFrom, $a->getFromDay()); $d <= min($wTo, $a->getToDay()); $d = Dates::add($d, 1)) {
 				$absent[$uid . '|' . $d] = true;
 			}

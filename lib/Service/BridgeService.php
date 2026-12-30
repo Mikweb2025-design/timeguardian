@@ -95,13 +95,16 @@ class BridgeService {
 		$state = $this->userConf->stateOf($uid);
 		$hol = Holidays::inRange(sprintf('%04d-12-01', $year - 1), sprintf('%04d-01-31', $year + 1), $state);
 		$own = [];
+		$hours = 0; // flex time of a few hours: not a day off, but it uses up the time account
 		foreach ($this->absences->findOverlapping([$uid], min($today, sprintf('%04d-12-01', $year - 1)), sprintf('%04d-01-31', $year + 1)) as $a) {
-			if ($a->getStatus() !== 'rejected') {
+			if ($a->getFlexMin() !== null) {
+				$hours += $a->getStatus() !== 'rejected' && $a->getFromDay() >= $today ? $a->getFlexMin() : 0;
+			} elseif ($a->getStatus() !== 'rejected') {
 				$own[] = ['kind' => (string)$a->getKind(), 'fromDay' => (string)$a->getFromDay(), 'toDay' => (string)$a->getToDay(), 'status' => $a->getStatus()];
 			}
 		}
 		$budget = $this->budget($uid, $year, $thisYear, $own, $mask, $hol);
-		$flex = $this->flexDays($uid, $today, $conf, $own, $state);
+		$flex = $this->flexDays($uid, $today, $conf, $own, $state, $hours);
 		$useFlex = in_array($in['flex'] ?? null, [true, 1, '1', 'true'], true);
 		$extra = $useFlex ? $flex['days'] : 0;
 
@@ -180,7 +183,7 @@ class BridgeService {
 	}
 
 	/** whole flex days covered by the time account today, minus flex time that is already planned */
-	private function flexDays(string $uid, string $today, array $conf, array $own, string $state): array {
+	private function flexDays(string $uid, string $today, array $conf, array $own, string $state, int $hours): array {
 		$n = Balance::workdays($conf['daysMask']);
 		$target = $n > 0 ? (int)round($conf['weeklyMin'] / $n) : 0;
 		$balance = (int)$this->reports->account($uid)['balanceMin'];
@@ -191,7 +194,7 @@ class BridgeService {
 				$planned += Vacation::workingDays($f, $a['toDay'], $conf['daysMask'], Holidays::inRange($f, $a['toDay'], $state));
 			}
 		}
-		return ['days' => $target > 0 ? max(0, min(self::MAX_FLEX, intdiv(max(0, $balance), $target) - $planned)) : 0, 'balanceMin' => $balance, 'dayMin' => $target];
+		return ['days' => $target > 0 ? max(0, min(self::MAX_FLEX, intdiv(max(0, $balance - $hours), $target) - $planned)) : 0, 'balanceMin' => $balance, 'dayMin' => $target];
 	}
 
 	private function block(array $cal, array $b, array $hol, string $lang, string $limit): array {
@@ -254,7 +257,7 @@ class BridgeService {
 		$last = max(array_column($blocks, 'to'));
 		$away = []; // day => uids
 		foreach ($this->absences->findOverlapping($others, $first, $last) as $a) {
-			if ($a->getStatus() !== 'rejected' && $a->getKind() !== 'trip') {
+			if ($a->getStatus() !== 'rejected' && $a->getKind() !== 'trip' && $a->getFlexMin() === null) {
 				foreach (Dates::range(max($first, (string)$a->getFromDay()), min($last, (string)$a->getToDay())) as $d) {
 					$away[$d][(string)$a->getUid()] = true;
 				}

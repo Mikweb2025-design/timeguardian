@@ -430,5 +430,12 @@ test('0.11: Stundeneingabe mit Vorzeichen, Komma und Doppelpunkt', () => {
   assert.ok(people.includes('api.setOvertimeCarry(') && people.includes('overtimeForm(r.overtimeCarry)'));
 });
 
+/* ---- 0.12: Gleitzeit in Stunden ---- */
+test('0.12: Gleitzeit in Stunden und Hinweis an freien Tagen', () => {
+  const people = fs.readFileSync(path.join(JS, 'tg-views-people.js'), 'utf8'), time = fs.readFileSync(path.join(JS, 'tg-views-time.js'), 'utf8');
+  assert.ok(people.includes('api.flexCost(') && people.includes('minutes: min || undefined'));
+  assert.ok(time.includes("t('flex_free')") && !/!!\(d\.absence \|\| d\.holiday\)/.test(time + people), 'Teilgleitzeit gilt nicht als Abwesenheitstag');
+});
+
 console.log((n - failed) + '/' + n + ' Tests bestanden');
 process.exit(failed ? 1 : 0);

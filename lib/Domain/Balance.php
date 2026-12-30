@@ -13,6 +13,8 @@ namespace OCA\TimeGuardian\Domain;
  * - target of a day = weekly minutes / number of working days, 0 on public holidays and on days outside the mask
  * - approved vacation, sick leave and business trips credit the target of the day (counts as fulfilled)
  * - approved flex time does NOT credit: the target stays open, so the balance drops (that is the point of flex time)
+ * - flex time of a few hours changes nothing by itself: the person books what they really worked, so the missing hours
+ *   lower the balance on their own (deducting the approved hours as well would count them twice)
  * - balance = sum(net + credit - target) over the completed days
  */
 final class Balance {
@@ -40,8 +42,8 @@ final class Balance {
 
 	/**
 	 * Expands approved absences to days. Credit kinds win over flex when ranges overlap.
-	 * @param list<array{id:int,kind:string,fromDay:string,toDay:string}> $absences approved ones
-	 * @return array<string,array{kind:string,id:int}>
+	 * @param list<array{id:int,kind:string,fromDay:string,toDay:string,minutes?:?int}> $absences approved ones
+	 * @return array<string,array{kind:string,id:int,minutes?:int}> minutes only for flex time of a few hours
 	 */
 	public static function expandAbsences(array $absences, string $from, string $to): array {
 		$out = [];
@@ -51,11 +53,24 @@ final class Balance {
 			for ($d = $s; $d <= $e; $d = Dates::add($d, 1)) {
 				$cur = $out[$d] ?? null;
 				if ($cur === null || (!in_array($cur['kind'], self::CREDIT_KINDS, true) && in_array($a['kind'], self::CREDIT_KINDS, true))) {
-					$out[$d] = ['kind' => $a['kind'], 'id' => (int)$a['id']];
+					$out[$d] = ['kind' => $a['kind'], 'id' => (int)$a['id']] + (isset($a['minutes']) ? ['minutes' => (int)$a['minutes']] : []);
 				}
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * What approved flex time takes from the time account: the open targets of the days, or just the hours asked for.
+	 * 0 = there is nothing to take off, every day is a public holiday or not a working day of this person.
+	 * @param array<string,string> $holidays
+	 */
+	public static function flexCost(string $from, string $to, ?int $minutes, int $weeklyMin, int $mask, array $holidays): int {
+		$sum = 0;
+		for ($d = $from; $d <= $to; $d = Dates::add($d, 1)) {
+			$sum += self::target($d, $weeklyMin, $mask, $holidays);
+		}
+		return $minutes === null ? $sum : min($minutes, $sum);
 	}
 
 	/**

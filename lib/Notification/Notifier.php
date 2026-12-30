@@ -45,7 +45,7 @@ class Notifier implements INotifier {
 			$out['text'] = Rules::text(['rule' => $p['rule'], 'value' => (int)($p['value'] ?? 0)], $lang);
 		}
 		if (isset($p['kind'])) {
-			$out['kind'] = Messages::kind($p['kind'], $lang);
+			$out['kind'] = Messages::kind($p['kind'], $lang, isset($p['minutes']) ? (int)$p['minutes'] : null);
 		}
 		foreach (['day', 'from', 'to'] as $k) {
 			if (isset($p[$k])) {

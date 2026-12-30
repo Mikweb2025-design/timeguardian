@@ -129,6 +129,7 @@
     devices: function () { return request('GET', '/api/devices', { device: 'never' }); },
     revokeDevice: function (id) { return request('DELETE', '/api/devices/' + encodeURIComponent(id), { device: 'never' }); },
     absences: function (scope, from, to) { return request('GET', '/api/absences', { query: { scope: scope, from: from, to: to }, device: 'never' }); },
+    flexCost: function (from, to) { return request('GET', '/api/absences/flex', { query: { from: from, to: to }, device: 'never' }); },
     addAbsence: function (b) { return request('POST', '/api/absences', { body: b, device: 'never' }); },
     deleteAbsence: function (id) { return request('DELETE', '/api/absences/' + encodeURIComponent(id), { device: 'never' }); },
     decideAbsence: function (id, decision, note) { return request('POST', '/api/absences/' + encodeURIComponent(id) + '/decide', { body: { decision: decision, note: note || undefined }, device: 'never' }); },

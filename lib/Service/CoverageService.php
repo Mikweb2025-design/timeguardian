@@ -88,7 +88,8 @@ class CoverageService {
 
 		$abs = [];
 		foreach ($this->absences->findOverlapping($uids, $histFrom, max($to, $histTo)) as $a) {
-			if ($a->getStatus() !== 'rejected') {
+			// flex time of a few hours says nothing about which hours: the person counts as usual
+			if ($a->getStatus() !== 'rejected' && $a->getFlexMin() === null) {
 				$abs[] = ['id' => (int)$a->getId(), 'uid' => (string)$a->getUid(), 'kind' => (string)$a->getKind(), 'from' => (string)$a->getFromDay(), 'to' => (string)$a->getToDay(), 'status' => $a->getStatus()];
 			}
 		}
