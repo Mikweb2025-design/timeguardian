@@ -77,6 +77,7 @@ return [
 		['name' => 'bridge#index', 'url' => '/api/bridge', 'verb' => 'GET'],
 		['name' => 'elastic#index', 'url' => '/api/elastic', 'verb' => 'GET'],
 		['name' => 'life_clock#index', 'url' => '/api/lifeclock', 'verb' => 'GET'],
+		['name' => 'trace#index', 'url' => '/api/traces', 'verb' => 'GET'],
 		['name' => 'timesheet#show', 'url' => '/api/timesheet', 'verb' => 'GET'],
 		['name' => 'timesheet#pdf', 'url' => '/api/timesheet.pdf', 'verb' => 'GET'],
 		['name' => 'timesheet#confirm', 'url' => '/api/timesheet/confirm', 'verb' => 'POST'],

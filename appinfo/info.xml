@@ -17,6 +17,7 @@
 * Correction requests with an append-only change log
 * Monthly timesheet PDF with employee confirmation and manager approval, ZIP export
 * Annual vacation account with pro rata entitlement, carry-over and expiry
+* Day detective: forgot to clock? Your own traces in Nextcloud reconstruct the day, you check it and book it; only you see them
 * Life clock: your working days on a 24-hour dial, and how often the times that matter to you stayed yours; private to you
 * Elastic week: drag one day's finishing time and see how the other days make up for it, lawfully, before you ask anyone
 * Coverage radar for managers: who will probably be there in the coming weeks, where the gaps are, and whether approving a request opens a new one
@@ -38,6 +39,7 @@ Roles come from Nextcloud groups configured in the admin settings. Nextcloud adm
 * Korrekturanträge mit unveränderlichem Änderungsprotokoll
 * Monatlicher Arbeitszeitnachweis als PDF mit Bestätigung und Freigabe, ZIP-Export
 * Urlaubskonto mit anteiligem Anspruch, Resturlaub und Verfall
+* Spurensuche: Stempeln vergessen? Deine eigenen Spuren in Nextcloud rekonstruieren den Tag, du prüfst und buchst; nur du siehst sie
 * Lebenszeit-Uhr: deine Arbeitstage auf einer 24-Stunden-Uhr und wie oft dir die Zeit blieb, die dir wichtig ist; nur für dich
 * Wunschfeierabend: den Feierabend eines Tages ziehen und sehen, wie die übrigen Tage ihn rechtssicher ausgleichen
 * Besetzungsradar für Chefs: wer in den nächsten Wochen voraussichtlich da ist, wo Lücken entstehen und ob eine Genehmigung eine neue reißt
@@ -49,7 +51,7 @@ Roles come from Nextcloud groups configured in the admin settings. Nextcloud adm
 * Optionale Integrationen: Kalender, Deck, Talk, signierter Webhook
 
 Rollen kommen aus Nextcloud-Gruppen, die in den Admin-Einstellungen festgelegt werden. Nextcloud-Administratoren sind nicht automatisch Chef.]]></description>
-    <version>0.12.0</version>
+    <version>0.13.0</version>
     <licence>agpl</licence>
     <author>TimeGuardian contributors</author>
     <namespace>TimeGuardian</namespace>
@@ -63,11 +65,11 @@ Rollen kommen aus Nextcloud-Gruppen, die in den Admin-Einstellungen festgelegt w
     <bugs>https://github.com/Mikweb2025-design/timeguardian/issues</bugs>
     <repository type="git">https://github.com/Mikweb2025-design/timeguardian.git</repository>
     <screenshot small-thumbnail="https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/store-hero.png">https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/store-hero.png</screenshot>
+    <screenshot>https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/11-day-detective.png</screenshot>
     <screenshot>https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/10-life-clock.png</screenshot>
     <screenshot>https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/09-elastic-week.png</screenshot>
     <screenshot>https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/08-coverage-radar.png</screenshot>
     <screenshot>https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/07-bridge-days.png</screenshot>
-    <screenshot>https://github.com/Mikweb2025-design/timeguardian/raw/main/docs/screenshots/03-team.png</screenshot>
     <dependencies>
         <php min-version="8.1"/>
         <nextcloud min-version="31" max-version="35"/>

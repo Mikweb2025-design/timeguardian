@@ -24,19 +24,20 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
   const used = new Set();
   sources.forEach((s) => { const re = /\bt\('([a-z0-9_]+)'(?!\s*\+)/g; let m; while ((m = re.exec(s))) used.add(m[1]); });
   const fm = /FIELD_MSG = \{([^}]*)\}/.exec(sources.join('\n')); if (fm) { fm[1].replace(/'(f_[a-z_]+)'/g, (a, k) => used.add(k)); }
-  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_lifeclock', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
+  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_lifeclock', 'nav_detective', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
   const missing = [...used].filter((k) => i18n.dict.de[k] === undefined);
   assert.deepStrictEqual(missing, []);
 });
 test('i18n: dynamische Schlüsselfamilien vollständig', () => {
+  const LANES = ['file', 'share', 'calendar', 'other'];
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
     kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
-    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'lifeclock', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'lifeclock', 'detective', 'devices', 'config', 'settings', 'help', 'kiosk'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
     how_: ['1_t', '1_p', '2_t', '2_p', '3_t', '3_p'], go_pair_: [1, 2, 3, 'a1', 'a2'], help_priv_: [1, 2, 3],
-    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'], el_take_: [0, 1, 2], lc_range_: [0, 1, 2], lc_l_: ['work', 'miss', 'zone', 'other'], el_l_: ['work', 'extra', 'free', 'ghost', 'done'],
-    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
+    br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'], el_take_: [0, 1, 2], lc_range_: [0, 1, 2], dt_k_: LANES, dt_lane_: ['booked', 'found'].concat(LANES), dt_l_: ['booked', 'trace', 'case'], dt_v_: ['missing', 'open', 'short', 'free'], lc_l_: ['work', 'miss', 'zone', 'other'], el_l_: ['work', 'extra', 'free', 'ghost', 'done'],
+    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
   Object.keys(fam).forEach((p) => fam[p].forEach((s) => assert.ok(i18n.dict.de[p + s], p + s)));
 });
 test('i18n: Parameter-Ersetzung und Fallback', () => {
@@ -170,6 +171,70 @@ test('Lebenszeit: Drift nur mit genug Daten, Wochentage ab 3 Buchungen', () => {
 test('Lebenszeit: Zifferblatt – 0 Uhr oben, 6 Uhr rechts, große Bögen', () => {
   assert.deepStrictEqual(core.dialPoint(0, 100, 200), [200, 100]); assert.deepStrictEqual(core.dialPoint(360, 100, 200), [300, 200]);
   assert.strictEqual(core.dialArc(600, 600, 100, 200), ''); assert.ok(core.dialArc(0, 900, 100, 200).includes(' 0 1 1 ')); assert.ok(core.dialArc(1320, 1800, 100, 200).includes(' 0 0 1 '));
+});
+
+/* ---- 0.13: Spurensuche ---- */
+const tr = (m, label) => [m, 'file', label || 'a.odt', 1, 1];
+const dtDay = (o) => Object.assign({ day: '2026-12-21', kind: 'work', tracked: true, entries: [], traces: [], events: [] }, o);
+const dtO = { today: '2026-12-30' };
+const dtEntry = (s, e, pause) => ({ id: 7, startMin: s, endMin: e, pauseMin: pause || 0, pending: false });
+test('Spurensuche: leer, eine Spur, zu kurz – nie geraten', () => {
+  assert.deepStrictEqual([core.detect(dtDay(), dtO).verdict, core.detect(dtDay(), dtO).proposal], ['quiet', null]);
+  assert.strictEqual(core.detect(dtDay({ traces: [tr(500)] }), dtO).verdict, 'thin');
+  assert.strictEqual(core.detect(dtDay({ traces: [tr(500), tr(510), tr(520)] }), dtO).proposal, null);
+  assert.strictEqual(core.detect(dtDay({ kind: 'absence', traces: [tr(500), tr(600), tr(700)] }), dtO).verdict, 'free');
+  assert.strictEqual(core.detect(dtDay({ tracked: false, traces: [tr(500), tr(600), tr(700)] }), dtO).verdict, 'thin');
+});
+test('Spurensuche: fehlender Tag mit Mittagspause und Nachzügler', () => {
+  const r = core.detect(dtDay({ traces: [492, 540, 600, 655, 717, 775, 840, 900, 960, 1031, 1410].map((m) => tr(m)) }), dtO);
+  assert.strictEqual(r.verdict, 'missing');
+  assert.deepStrictEqual([r.proposal.start, r.proposal.end, r.proposal.pause, r.proposal.mode], [490, 1035, 65, 'add']);
+  assert.strictEqual(r.proposal.net, 1035 - 490 - 65);
+  assert.strictEqual(r.sessions.length, 2, 'die späte Spur ist eine eigene Phase');
+});
+test('Spurensuche: gesetzliche Pause, abgewählte Spuren, Termine nur auf Wunsch', () => {
+  const d = dtDay({ traces: [480, 580, 690, 710, 800, 900, 1000].map((m) => tr(m)) });
+  assert.strictEqual(core.detect(d, dtO).proposal.pause, 90, 'stille Zeit über Mittag zählt');
+  const ig = { [core.traceKey(d.traces[6])]: true };
+  assert.strictEqual(core.detect(d, { today: '2026-12-30', ignored: ig }).proposal.end, 900);
+  const e = dtDay({ events: [[540, 960, 'Kunde']] });
+  assert.strictEqual(core.detect(e, dtO).verdict, 'quiet');
+  assert.strictEqual(core.detect(dtDay({ traces: [tr(535), tr(545), tr(970)], events: e.events }), { today: '2026-12-30', events: true }).proposal.end, 970);
+});
+test('Spurensuche: offene Buchung endet bei der letzten zusammenhängenden Spur', () => {
+  const d = dtDay({ entries: [dtEntry(480, null)], traces: [tr(600), tr(700), tr(810), tr(930), tr(1047), tr(1400)] });
+  const r = core.detect(d, dtO);
+  assert.deepStrictEqual([r.verdict, r.proposal.start, r.proposal.end, r.proposal.mode], ['open', 480, 1050, 'correction']);
+  assert.strictEqual(core.detect(dtDay({ entries: [dtEntry(480, null)] }), dtO).proposal, null);
+});
+test('Spurensuche: Spuren nach dem Ausstempeln – ändern bis 7 Tage, sonst Korrektur', () => {
+  const traces = [tr(600), tr(1025), tr(1080), tr(1150)];
+  const old = core.detect(dtDay({ entries: [dtEntry(480, 1020, 30)], traces }), dtO);
+  assert.deepStrictEqual([old.verdict, old.outside.length, old.proposal.start, old.proposal.end, old.proposal.mode], ['short', 2, 480, 1150, 'correction']);
+  assert.strictEqual(core.detect(dtDay({ day: '2026-12-28', entries: [dtEntry(480, 1020, 30)], traces }), dtO).proposal.mode, 'edit');
+  assert.strictEqual(core.detect(dtDay({ entries: [dtEntry(480, 1020, 30)], traces: [tr(600), tr(1029)] }), dtO).verdict, 'ok', '10 Minuten Kulanz');
+  assert.strictEqual(core.detect(dtDay({ entries: [dtEntry(480, 1020, 30)], traces: [tr(1380)] }), dtO).proposal, null, 'weit weg: kein Vorschlag');
+  const two = core.detect(dtDay({ entries: [dtEntry(480, 700), dtEntry(760, 1020)], traces }), dtO);
+  assert.deepStrictEqual([two.verdict, two.proposal], ['short', null]);
+});
+test('Spurensuche: Stille nach dem Ausstempeln ist Pause, nicht Arbeit', () => {
+  const r = core.detect(dtDay({ entries: [dtEntry(480, 1020, 30)], traces: [tr(1100), tr(1180)] }), dtO);
+  assert.deepStrictEqual([r.proposal.end, r.proposal.pause, r.proposal.net], [1180, 110, 590]);
+});
+test('Spurensuche: offene frühere Buchung sperrt spätere Tage', () => {
+  const open = dtDay({ day: '2026-12-17', entries: [dtEntry(480, null)] });
+  const later = dtDay({ day: '2026-12-22', traces: [480, 560, 660].map((m) => tr(m)) });
+  assert.strictEqual(core.detOpenDay([open, later]), '2026-12-17');
+  assert.strictEqual(core.detOpenDay([later]), null);
+  assert.strictEqual(core.detect(later, { today: '2026-12-30', openDay: '2026-12-17' }).blocked, '2026-12-17');
+  assert.strictEqual(core.detect(later, dtO).blocked, undefined);
+});
+test('Spurensuche: Fallliste über Jahreswechsel und Zeitumstellung', () => {
+  const full = [480, 560, 660].map((m) => tr(m));
+  const list = core.detCases([dtDay({ day: '2026-12-31', traces: full }), dtDay({ day: '2027-01-01', kind: 'holiday', traces: full }), dtDay({ day: '2027-03-29', traces: full })], { today: '2027-04-02' });
+  assert.deepStrictEqual(list.map((c) => c.day.day), ['2026-12-31', '2027-03-29']);
+  const pending = dtDay({ entries: [Object.assign(dtEntry(480, null), { pending: true })], traces: full });
+  assert.deepStrictEqual(core.detCases([pending], { today: '2027-04-02' }), []);
 });
 
 /* ---- Zeit ---- */

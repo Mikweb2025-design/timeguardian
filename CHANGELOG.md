@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0] - 2026-12-30
+
+* **Day detective (everyone).** Forgot to clock in or out? The new page "Day detective" reconstructs the day from your own traces in Nextcloud (activity: files, shares, calendar, plus your appointments) and draws it on a timeline: booked time, the reconstructed time, and every trace under it. Drag the ends, untick what was not work, and take it over with one click into the usual booking, edit or correction dialog.
+* The last 31 days at a glance, open cases marked: a missing booking, a forgotten clock-out, activity after you had clocked out. The break follows § 4 ArbZG or the quiet time around noon; a longer silence after clocking out counts as a break; more than 10 hours is flagged.
+* Nothing is guessed: fewer than three traces or less than an hour give no suggestion. An earlier booking that is still open is pointed out first, because it overlaps everything after it.
+* Only for you: traces are read on request, never stored, and managers have no access. New endpoint `GET /api/traces` (own data only, read only). Needs the Nextcloud app "Activity" for file traces. No database change. German, English, Italian.
+
 ## [0.12.0] - 2026-12-30
 
 * **Gleitzeit in Stunden.** Bei *Abwesenheiten → Gleitzeit* gibt es jetzt „Nur Stunden“, z. B. `3` oder `2:30`, wenn jemand früher gehen möchte. Der Chef sieht und genehmigt die Stunden. Gestempelt wird, was wirklich gearbeitet wurde; die fehlenden Stunden gehen dadurch vom Zeitkonto ab, nicht doppelt. Die Person gilt an dem Tag weiter als anwesend.

@@ -594,6 +594,98 @@
     return 'M' + a[0] + ' ' + a[1] + 'A' + r + ' ' + r + ' 0 ' + (len > 720 ? 1 : 0) + ' 1 ' + z[0] + ' ' + z[1];
   }
 
+  /* ---------- Spurensuche (0.13): aus eigenen Spuren den Tag rekonstruieren ---------- */
+  var DET_GAP = 120, DET_MIN_N = 3, DET_MIN_SPAN = 60, DET_EDGE = 10;
+  function down5(m) { return Math.floor(m / 5) * 5; }
+  function up5(m) { return Math.min(1439, Math.ceil(m / 5) * 5); }
+  function breakFor(gross) { return gross <= 360 ? 0 : gross - 30 <= 540 ? 30 : 45; }
+  function traceKey(x) { return x[0] + '|' + x[1] + '|' + x[2] + '|' + x[3]; }
+  /* Punkte (Minute) und Termine zu zusammenhängenden Phasen verbinden */
+  function detSessions(points) {
+    var l = points.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), out = [];
+    l.forEach(function (p) {
+      var x = out[out.length - 1];
+      if (x && p[0] - x.e <= DET_GAP) { x.e = Math.max(x.e, p[1]); x.n++; } else { out.push({ s: p[0], e: p[1], n: 1 }); }
+    });
+    return out;
+  }
+  /* längste stille Zeit über Mittag (30 bis 90 min) als mögliche Pause */
+  function detQuiet(points, s, e) {
+    var l = points.filter(function (p) { return p[0] >= s && p[0] <= e; }).sort(function (a, b) { return a[0] - b[0]; });
+    var best = 0, reach = l.length ? l[0][1] : 0;
+    l.forEach(function (p) {
+      var g = p[0] - reach;
+      if (g >= 30 && reach < 870 && p[0] > 660 && g > best) { best = g; }
+      reach = Math.max(reach, p[1]);
+    });
+    return down5(Math.min(90, best));
+  }
+  /* d: { day, kind, tracked, entries, traces, events }; o: { today, ignored: {key: true}, events: bool }.
+     verdict: missing | open | short (Spuren außerhalb der Buchung) | ok | thin | quiet | free.
+     proposal nur, wenn genug Spuren da sind – nichts wird aus Gewohnheiten erfunden. */
+  function detect(d, o) {
+    var ignored = o.ignored || {};
+    var traces = d.traces.filter(function (x) { return !ignored[traceKey(x)]; });
+    var points = traces.map(function (x) { return [x[0], x[0]]; });
+    if (o.events) { points = points.concat((d.events || []).map(function (x) { return [x[0], x[1]]; })); }
+    var sessions = detSessions(points);
+    var main = sessions.reduce(function (a, x) { return !a || x.n * 30 + (x.e - x.s) > a.n * 30 + (a.e - a.s) ? x : a; }, null);
+    var res = { verdict: 'quiet', sessions: sessions, main: main, proposal: null, outside: [], used: traces.length };
+    var entries = d.entries || [], open = entries.filter(function (x) { return x.endMin === null; })[0];
+    var make = function (s, e, pause, mode, entry) {
+      var p = Math.max(pause, breakFor(e - s));
+      if (e - s - p <= 0) { return null; }
+      return { start: s, end: e, pause: p, net: e - s - p, mode: mode, entry: entry || null, long: e - s - p > 600 };
+    };
+    var age = Math.round((parseDay(o.today) - parseDay(d.day)) / DAY_MS);
+    if (entries.length) {
+      var covered = function (m) { return entries.some(function (x) { return x.endMin !== null && m >= x.startMin - DET_EDGE && m <= x.endMin + DET_EDGE; }); };
+      if (open) {
+        var after = detSessions(points.filter(function (p) { return p[0] >= open.startMin; }).concat([[open.startMin, open.startMin]]))[0];
+        res.verdict = 'open';
+        if (entries.length === 1 && after && after.n > 1 && after.e - open.startMin >= DET_MIN_SPAN && !open.pending) {
+          res.proposal = make(open.startMin, up5(after.e), open.pauseMin, 'correction', open);
+        }
+        return res;
+      }
+      res.outside = traces.filter(function (x) { return !covered(x[0]); });
+      res.verdict = res.outside.length ? 'short' : 'ok';
+      if (res.outside.length && entries.length === 1) {
+        var en = entries[0], s0 = en.startMin, e0 = en.endMin, grown = true;
+        var times = res.outside.map(function (x) { return x[0]; }).sort(function (a, b) { return a - b; });
+        var near = function (m) { if (m > e0 && m - e0 <= DET_GAP) { e0 = m; grown = true; } if (m < s0 && s0 - m <= DET_GAP) { s0 = m; grown = true; } };
+        while (grown) { grown = false; times.forEach(near); }
+        if (!en.pending && e0 <= 1439 && (s0 < en.startMin || e0 > en.endMin)) {
+          // längere Stille zwischen Ausstempeln und nächster Spur war keine Arbeit: zählt als Pause
+          var next = times.filter(function (m) { return m > en.endMin; })[0];
+          var away = e0 > en.endMin && next - en.endMin >= 45 ? down5(next - en.endMin) : 0;
+          res.proposal = make(s0 < en.startMin ? down5(s0) : s0, e0 > en.endMin ? up5(e0) : e0, en.pauseMin + away, age <= 7 ? 'edit' : 'correction', en);
+        }
+      }
+      return res;
+    }
+    if (d.kind !== 'work') { res.verdict = 'free'; return res; }
+    if (!traces.length && !(o.events && (d.events || []).length)) { return res; }
+    if (!main || main.n < DET_MIN_N || main.e - main.s < DET_MIN_SPAN) { res.verdict = 'thin'; return res; }
+    var s = down5(main.s), e = up5(main.e);
+    res.verdict = d.tracked ? 'missing' : 'thin';
+    // eine noch offene frühere Buchung überschneidet sich mit allem danach: erst sie schließen
+    if (o.openDay && d.day > o.openDay && res.verdict === 'missing') { res.blocked = o.openDay; }
+    res.proposal = make(s, e, e - s > 300 ? detQuiet(points, s, e) : 0, 'add', null);
+    return res;
+  }
+  function detOpenDay(days) {
+    var d = days.filter(function (x) { return x.entries.some(function (e) { return e.endMin === null; }); })[0];
+    return d ? d.day : null;
+  }
+  function detCases(days, o) {
+    return days.map(function (d) { return { day: d, result: detect(d, o) }; }).filter(function (c) {
+      var r = c.result;
+      if (c.day.entries.some(function (e) { return e.pending; })) { return false; } // Antrag liegt beim Chef
+      return r.verdict === 'missing' || r.verdict === 'open' || (r.verdict === 'short' && (r.proposal || r.outside.length >= 2));
+    });
+  }
+
   return {
     DAY_MS: DAY_MS, pad: pad, parseDay: parseDay, fmtDay: fmtDay, addDays: addDays, dow: dow, monday: monday, localDay: localDay, isoWeek: isoWeek,
     ymOf: ymOf, addMonths: addMonths, daysInMonth: daysInMonth, monthDays: monthDays, rangeDays: rangeDays,
@@ -608,7 +700,7 @@
     parseScanText: parseScanText, sameApp: sameApp, CODE_RE: CODE_RE, TOKEN_RE: TOKEN_RE,
     clockTz: clockTz, fmtDayShort: fmtDayShort, fmtDayLong: fmtDayLong, fmtDayMonth: fmtDayMonth, fmtMonth: fmtMonth, fmtMonthShort: fmtMonthShort, fmtDateTime: fmtDateTime,
     previewRules: previewRules, blocksOverlap: blocksOverlap,
-    elasticSolve: elasticSolve, median: median, lifeJudge: lifeJudge, lifeStats: lifeStats, lifeDrift: lifeDrift, lifeWeekdays: lifeWeekdays, dialPoint: dialPoint, dialArc: dialArc, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
+    elasticSolve: elasticSolve, detect: detect, detCases: detCases, detOpenDay: detOpenDay, detSessions: detSessions, traceKey: traceKey, median: median, lifeJudge: lifeJudge, lifeStats: lifeStats, lifeDrift: lifeDrift, lifeWeekdays: lifeWeekdays, dialPoint: dialPoint, dialArc: dialArc, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
     fixRequest: fixRequest, rollCallSummary: rollCallSummary, boardSegments: boardSegments, BOARD_ORDER: BOARD_ORDER, surchargeList: surchargeList, SURCHARGE_KEYS: SURCHARGE_KEYS, easeOutCubic: easeOutCubic, tween: tween,
     initials: initials, deviceLabelDefault: deviceLabelDefault, clampStr: clampStr, csvDownloadName: csvDownloadName, sum: sum
   };

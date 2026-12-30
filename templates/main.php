@@ -22,6 +22,7 @@ Util::addStyle('timeguardian', 'tg-bridge');
 Util::addStyle('timeguardian', 'tg-coverage');
 Util::addStyle('timeguardian', 'tg-elastic');
 Util::addStyle('timeguardian', 'tg-lifeclock');
+Util::addStyle('timeguardian', 'tg-detective');
 Util::addScript('timeguardian', 'vendor/qrcode');
 Util::addScript('timeguardian', 'tg-core');
 Util::addScript('timeguardian', 'tg-i18n');
@@ -39,6 +40,7 @@ Util::addScript('timeguardian', 'tg-bridge');
 Util::addScript('timeguardian', 'tg-coverage');
 Util::addScript('timeguardian', 'tg-elastic');
 Util::addScript('timeguardian', 'tg-lifeclock');
+Util::addScript('timeguardian', 'tg-detective');
 Util::addScript('timeguardian', 'tg-home');
 Util::addScript('timeguardian', 'tg-views-misc');
 ?>

@@ -11,7 +11,7 @@
 
   var NAV = [
     ['today', 'nav_today', 'home'], ['week', 'nav_week', 'chart'], ['month', 'nav_month', 'calendar'], ['account', 'nav_account', 'clock'],
-    ['absences', 'nav_absences', 'sun'], ['bridge', 'nav_bridge', 'bridge'], ['elastic', 'nav_elastic', 'elastic'], ['lifeclock', 'nav_lifeclock', 'dial'], ['corrections', 'nav_corrections', 'edit'], ['team', 'nav_team', 'users', 'chef'], ['coverage', 'nav_coverage', 'radar', 'chef'],
+    ['absences', 'nav_absences', 'sun'], ['bridge', 'nav_bridge', 'bridge'], ['elastic', 'nav_elastic', 'elastic'], ['lifeclock', 'nav_lifeclock', 'dial'], ['detective', 'nav_detective', 'search'], ['corrections', 'nav_corrections', 'edit'], ['team', 'nav_team', 'users', 'chef'], ['coverage', 'nav_coverage', 'radar', 'chef'],
     ['devices', 'nav_devices', 'phone'], ['config', 'nav_config', 'tune', 'chef'], ['settings', 'nav_settings', 'gear'], ['help', 'nav_help', 'help']
   ];
 
@@ -146,7 +146,7 @@
     var reason = h('textarea', { rows: '3', maxlength: '500', 'class': 'tg-input', placeholder: t('corr_reason_ph') });
     if (reasonText) { reason.value = reasonText; }
     var errEl = h('div', { 'class': 'tg-formerr', role: 'alert', hidden: '' });
-    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-muted' }, F.dayLong(entry.day) + ' · ' + (entry.startHM || '') + '–' + (entry.origEndHM !== undefined ? (entry.origEndHM || '…') : (entry.endHM || '…')) + ' · ' + t('pause_short') + ' ' + (entry.pauseMin || 0) + ' min'),
+    var body = h('div', { 'class': 'tg-form' }, h('p', { 'class': 'tg-muted' }, F.dayLong(entry.day) + ' · ' + ((entry.origStartHM !== undefined ? entry.origStartHM : entry.startHM) || '') + '–' + (entry.origEndHM !== undefined ? (entry.origEndHM || '…') : (entry.endHM || '…')) + ' · ' + t('pause_short') + ' ' + ((entry.origPauseMin !== undefined ? entry.origPauseMin : entry.pauseMin) || 0) + ' min'),
       h('div', { 'class': 'tg-row2' }, ui.field(t('f_start'), startIn), ui.field(t('f_end'), endIn)), ui.field(t('f_pause_l'), pauseIn), ui.field(t('corr_reason'), reason), errEl);
     return ui.modal(t('corr_new'), body, [{ label: t('cancel'), value: null }, { label: t('corr_send'), primary: true, action: function (boxEl, close) {
       if (reason.value.trim().length < 3) { errEl.textContent = t('f_reason'); errEl.removeAttribute('hidden'); return; }

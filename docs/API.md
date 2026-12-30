@@ -497,6 +497,18 @@ local midnight of the day (more than 1440 for night shifts).
 ```
 The comparison with your own times is computed in the browser.
 
+### `GET /api/traces` (since 0.13)
+Day detective: the caller's own traces of the last 31 days before today, next to what is booked. There is no user parameter.
+Read only, nothing is stored. Traces are the entries of the Nextcloud activity stream that the caller caused and received
+(entries written by TimeGuardian's own calendar events are left out). Minutes are wall clock minutes after local midnight.
+```json
+{ "today": "2026-12-30", "sources": { "activity": true, "truncated": false }, "days": [ {
+  "day": "2026-12-22", "kind": "work", "tracked": true, "entries": [], "events": [[600, 660, "Meeting"]],
+  "traces": [[492, "file", "offer.odt", 1234, 1]] } ] }
+```
+`kind`: `work`, `off`, `holiday`, `absence`. A trace is `[minute, "file"|"share"|"calendar"|"other", label, fileId|null, count]`.
+The reconstruction is computed in the browser; booking it uses the normal entry and correction endpoints.
+
 ### `PUT /api/team/person/{uid}/vacation` (manager)
 `{"year": 2026, "carry": 3}` sets the carried-over days of a year by hand (`null` = computed again). Returns
 `{"vacation": Vacation}`; logged as `vacation.carry`.

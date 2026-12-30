@@ -39,7 +39,7 @@ class LifeClockService {
 		return ['today' => $today, 'from' => $from] + LifeClock::days($rows, $today);
 	}
 
-	private static function wallMin(int $ts, string $day, \DateTimeZone $tz): int {
+	public static function wallMin(int $ts, string $day, \DateTimeZone $tz): int {
 		$local = Tz::day($ts, $tz);
 		$days = (int)(new \DateTimeImmutable($day))->diff(new \DateTimeImmutable($local))->format('%r%a');
 		[$h, $m] = explode(':', Tz::hm($ts, $tz));

@@ -156,6 +156,7 @@
     coverage: function (q) { return request('GET', '/api/coverage', { query: q, device: 'never' }); },
     coverageSlot: function (q) { return request('GET', '/api/coverage/slot', { query: q, device: 'never' }); },
     elastic: function (week) { return request('GET', '/api/elastic', { query: { week: week }, device: 'never' }); },
+    traces: function () { return request('GET', '/api/traces', { device: 'never' }); },
     lifeclock: function () { return request('GET', '/api/lifeclock', { device: 'never' }); },
     bridge: function (q) { return request('GET', '/api/bridge', { query: q, device: 'never' }); },
     setOvertimeCarry: function (uid, year, minutes) { return request('PUT', '/api/team/person/' + encodeURIComponent(uid) + '/overtime', { body: { year: year, minutes: minutes }, device: 'never' }); },

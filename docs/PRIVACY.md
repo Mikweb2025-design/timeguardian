@@ -38,6 +38,12 @@ frame (earliest start, latest end, daily maximum) is remembered in the browser's
 **Life clock.** Each person only sees their own bookings. The promises ("done by 17:00 on Tuesdays", their names and travel
 time) are stored in the browser's local storage only. They are never sent to the server and nobody else can read them.
 
+**Day detective.** When a person opens the page, the app reads their own actions from the Nextcloud activity stream of the last
+31 days (time, file or event name) and their own calendar appointments, to suggest times for days they forgot to book. Only that
+person gets the data; there is no way for managers or administrators to ask for it through the app. Nothing is copied or stored.
+Only what the person then books or requests, with a note naming the source, becomes visible to managers like any other booking.
+Tell employees about this and involve the works council where one exists.
+
 ## Legal basis
 
 Typically the employment relationship and the statutory duty to record working time beyond 8 hours per day and to keep the records for

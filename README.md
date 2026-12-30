@@ -50,6 +50,7 @@ The phone can install the app as a PWA. Its start page is `/apps/timeguardian/go
 - Time account forecast: end-of-month and end-of-year balance with a what-if (leave 30 minutes earlier every day), holidays and approved absences included
 - Coverage radar for managers: who will probably be there in the coming weeks, where the gaps are, and what approving an open absence request would do to them
 - Bridge-day planner: the most days off in a row for your remaining vacation days, for your state, your working days and your wishes; one click requests a break
+- Day detective: forgot to clock? Your own traces in Nextcloud (files, shares, calendar) reconstruct the day on a timeline, and one click books it; only you see them
 - Elastic week: drag the finishing time of one day and the other days of the week make up for it, within the breaks, 10 h limit and rest time of the law; a plan for you only
 - Life clock: a year of your working days on a 24-hour dial, measured against the times that matter to you (school run, training, dinner); only you see it
 - Clock-out calculator on the phone: earliest lawful clock-out and the time the daily target is reached, live, with the breaks § 4 ArbZG requires
