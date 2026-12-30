@@ -82,6 +82,7 @@ Rules: `DAY10 DAY8 BREAK30 BREAK45 REST11 SUN WEEK48 ABSENT`; `level`: `verstoss
   "firstHM": "08:02", "lastHM": "16:31", "entries": [ /* Entry */ ], "violations": [ /* Violation */ ] }
 ```
 `dow`: Monday = 0. `holiday`: `{"key":"newyear","name":"Neujahr"}` or null. `absence`: `{"id":3,"kind":"vacation"}` (approved only) or null.
+On finished flex days with a target `absence.takenMin` (since 0.14) = minutes that really came off the account.
 `creditMin` = minutes credited by approved vacation/sick/business trip (flex time is not credited).
 
 ### State
@@ -341,13 +342,16 @@ after 10 failures within an hour further code attempts answer `rate_limited` unt
 Flex time (since 0.12): `minutes` = only these minutes of one day (null = whole days), `flexMin` = what it takes from the time account,
 0 when the range has no working day.
 
-### `GET /api/absences/flex?from=&to=` (since 0.12) -> `{"flexMin": 450}`
-Target minutes a flex request over this range would leave open (own account).
+### `GET /api/absences/flex?from=&to=` (since 0.12) -> `{"flexMin": 450, "netMin": null}`
+Target minutes a flex request over this range would leave open (own account). `netMin` (since 0.14): booked minutes when the range is
+one finished day, else null.
 
 ### `POST /api/absences`
 `{"kind":"vacation","fromDay":"2026-12-21","toDay":"2026-12-31","note":"optional"}` -> `201 {"absence": {...}}`. Managers are notified.
 With `"kind":"flex"` optionally `"minutes":180` for a few hours of one day (at most the target of that day). Flex time on days without a
 target is refused (`400`, field `free`). Hours are not deducted a second time: the day is booked as worked and simply ends short.
+`overlap` (409) when there is already an absence. Exception (since 0.14): `sick` may lie within a vacation, flex time or trip; approving it
+takes the sick days out of them (shortened, split in two or removed). `scope=pending` lists them in `replaces`.
 Range: from at most 90 days back, to at most 365 days ahead, at most 60 days.
 
 ### `DELETE /api/absences/{id}` own, pending or approved (removes the calendar entry) -> `{"deleted": true}`

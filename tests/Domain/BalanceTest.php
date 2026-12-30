@@ -239,4 +239,23 @@ final class BalanceTest extends TestCase {
 		$this->assertSame(180, Balance::flexCost('2026-12-10', '2026-12-10', 180, 2250, 31, []));
 		$this->assertSame(['2026-12-10' => ['kind' => 'flex', 'id' => 1, 'minutes' => 180]], Balance::expandAbsences($flex, '2026-12-01', '2026-12-31'));
 	}
+
+	public function testFlexTakenShowsWhatReallyCameOff(): void {
+		$h = ['kind' => 'flex', 'id' => 1, 'minutes' => 60];
+		$this->assertSame(0, Balance::flexTaken($h, 450, 450), 'the whole target is booked');
+		$this->assertSame(60, Balance::flexTaken($h, 450, 390));
+		$this->assertSame(60, Balance::flexTaken($h, 450, 0), 'never more than asked for');
+		$this->assertSame(450, Balance::flexTaken(['kind' => 'flex', 'id' => 1], 450, 0));
+		$this->assertSame(0, Balance::flexTaken($h, 450, 500));
+		$this->assertNull(Balance::flexTaken($h, 0, 0));
+		$this->assertNull(Balance::flexTaken(['kind' => 'vacation', 'id' => 1], 450, 0));
+		$this->assertNull(Balance::flexTaken(null, 450, 0));
+		$flex = [['id' => 1, 'kind' => 'flex', 'fromDay' => '2026-12-14', 'toDay' => '2026-12-14', 'minutes' => 60]];
+		$a = Balance::account('2026-12-14', '2026-12-14', 2250, 31, 'NW', ['2026-12-14' => 450], $flex);
+		$this->assertSame(0, $a['balanceMin']);
+		$this->assertSame(0, $a['history'][0]['flexMin']);
+		$a = Balance::account('2026-12-14', '2026-12-14', 2250, 31, 'NW', ['2026-12-14' => 390], $flex);
+		$this->assertSame(-60, $a['balanceMin']);
+		$this->assertSame(60, $a['history'][0]['flexMin']);
+	}
 }

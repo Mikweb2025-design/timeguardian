@@ -116,6 +116,10 @@ final class Report {
 			$net = $agg['net'] ?? 0;
 			$abs = $absByDay[$d] ?? null;
 			$x = Balance::day($d, (int)$conf['weeklyMin'], (int)$conf['daysMask'], $hol, $abs, $net);
+			$taken = $d < $today ? Balance::flexTaken($abs, $x['sollMin'], $net) : null;
+			if ($taken !== null) {
+				$abs['takenMin'] = $taken;
+			}
 			$list = $byDay[$d] ?? [];
 			usort($list, static fn ($a, $b) => $a['startTs'] <=> $b['startTs']);
 			$out[] = [

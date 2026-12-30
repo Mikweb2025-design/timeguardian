@@ -9,9 +9,12 @@ namespace OCA\TimeGuardian\Service;
 
 use OCA\TimeGuardian\Db\Absence;
 use OCA\TimeGuardian\Db\AbsenceMapper;
+use OCA\TimeGuardian\Db\EntryMapper;
 use OCA\TimeGuardian\Domain\Balance;
+use OCA\TimeGuardian\Domain\DayCut;
 use OCA\TimeGuardian\Domain\Dates;
 use OCA\TimeGuardian\Domain\Holidays;
+use OCA\TimeGuardian\Domain\Report;
 use OCA\TimeGuardian\Domain\Sanitize;
 use OCA\TimeGuardian\Domain\TgException;
 use OCA\TimeGuardian\Domain\Tz;
@@ -23,6 +26,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
 class AbsenceService {
 	public function __construct(
 		private AbsenceMapper $absences,
+		private EntryMapper $entries,
 		private ConfigService $config,
 		private UserConfService $userConf,
 		private AccessService $access,
@@ -58,7 +62,12 @@ class AbsenceService {
 		if (!Dates::validDay($from) || !Dates::validDay($to) || $to < $from || Dates::diff($from, $to) >= 60) {
 			throw new TgException('validation', ['date']);
 		}
-		return ['flexMin' => $this->flexCost($uid, $from, $to, null)];
+		$out = ['flexMin' => $this->flexCost($uid, $from, $to, null), 'netMin' => null];
+		if ($from === $to && $from < Tz::day($this->time->getTime(), $this->config->tz())) {
+			// a finished day: what is booked decides what comes off
+			$out['netMin'] = Report::netByDay(array_map(fn ($e) => $e->toRow(), $this->entries->findRange($uid, $from, $to)))[$from] ?? 0;
+		}
+		return $out;
 	}
 
 	public function view(Absence $a): array {
@@ -100,7 +109,65 @@ class AbsenceService {
 		} else {
 			$rows = array_values(array_filter($this->absences->findAllOfUser($actor), fn (Absence $a) => $a->getToDay() >= $from && $a->getFromDay() <= $to));
 		}
-		return array_map([$this, 'view'], $rows);
+		return array_map(fn (Absence $a) => $this->view($a) + ['replaces' => array_map(
+			fn (Absence $o) => ['kind' => $o->getKind(), 'fromDay' => $o->getFromDay(), 'toDay' => $o->getToDay()],
+			$scope === 'pending' ? $this->replacedBy($a) : []
+		)], $rows);
+	}
+
+	/** @return list<Absence> open and approved absences of another kind that give way once this sick leave is approved */
+	private function replacedBy(Absence $a): array {
+		if ($a->getKind() !== 'sick') {
+			return [];
+		}
+		return array_values(array_filter(
+			$this->absences->findOverlapping([$a->getUid()], $a->getFromDay(), $a->getToDay()),
+			fn (Absence $o) => $o->getStatus() !== 'rejected' && $o->getKind() !== 'sick'
+		));
+	}
+
+	/** sick days come out of the vacation (flex time, trip) they fall into; what is left stays as it was decided */
+	private function makeRoom(Absence $sick, string $actor): void {
+		foreach ($this->replacedBy($sick) as $o) {
+			$before = $this->view($o);
+			$left = [];
+			foreach (DayCut::without($o->getFromDay(), $o->getToDay(), $sick->getFromDay(), $sick->getToDay()) as [$from, $to]) {
+				$part = new Absence();
+				$part->setUid($o->getUid());
+				$part->setKind($o->getKind());
+				$part->setFromDay($from);
+				$part->setToDay($to);
+				$part->setStatus($o->getStatus());
+				$part->setDecidedBy($o->getDecidedBy());
+				$part->setDecidedAt($o->getDecidedAt());
+				$part->setNote($o->getNote());
+				$part->setCreatedAt($o->getCreatedAt());
+				if ($this->workingDays($part) > 0) {
+					$left[] = $part; // a rest of free days only is not worth keeping
+				}
+			}
+			if ($left === []) {
+				$this->absences->delete($o);
+				$this->effects->absenceRemoved($o);
+				$this->audit->log($actor, $o->getUid(), 'absence.delete', 'absence', $before['id'], $before, null);
+				continue;
+			}
+			$o->setFromDay($left[0]->getFromDay());
+			$o->setToDay($left[0]->getToDay());
+			$this->effects->absenceMoved($o);
+			$this->absences->update($o);
+			$this->audit->log($actor, $o->getUid(), 'absence.shorten', 'absence', $before['id'], $before, $this->view($o));
+			if (isset($left[1])) {
+				/** @var Absence $new */
+				$new = $this->absences->insert($left[1]);
+				$eventUid = $this->effects->absenceMoved($new);
+				if ($eventUid !== null) {
+					$new->setCalendarUid($eventUid);
+					$this->absences->update($new);
+				}
+				$this->audit->log($actor, $new->getUid(), 'absence.create', 'absence', (int)$new->getId(), null, $this->view($new));
+			}
+		}
 	}
 
 	public function create(string $uid, array $in): array {
@@ -126,7 +193,8 @@ class AbsenceService {
 		}
 		$this->signoffs->assertUnlocked($uid, $x['fromDay'], $x['toDay']);
 		foreach ($this->absences->findOverlapping([$uid], $x['fromDay'], $x['toDay']) as $o) {
-			if ($o->getStatus() !== 'rejected') {
+			// sick during a vacation: allowed, the approval takes the sick days out of it
+			if ($o->getStatus() !== 'rejected' && ($x['kind'] !== 'sick' || $o->getKind() === 'sick')) {
 				throw new TgException('overlap');
 			}
 		}
@@ -191,6 +259,9 @@ class AbsenceService {
 			throw new TgException('already_decided');
 		}
 		$a = $this->load($id);
+		if ($status === 'approved') {
+			$this->makeRoom($a, $actor);
+		}
 		$n = Sanitize::textOrNull($note, 255);
 		if ($n !== null) {
 			$a->setNote(trim(($a->getNote() !== null ? $a->getNote() . ' | ' : '') . $n));

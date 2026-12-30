@@ -502,5 +502,13 @@ test('0.12: Gleitzeit in Stunden und Hinweis an freien Tagen', () => {
   assert.ok(time.includes("t('flex_free')") && !/!!\(d\.absence \|\| d\.holiday\)/.test(time + people), 'Teilgleitzeit gilt nicht als Abwesenheitstag');
 });
 
+/* ---- 0.14: krank im Urlaub, Wirkung der Gleitzeit, Tooltip ---- */
+test('0.14: Tooltip ohne doppelten Wochentag, Gleitzeit mit Wirkung', () => {
+  const people = fs.readFileSync(path.join(JS, 'tg-views-people.js'), 'utf8'), time = fs.readFileSync(path.join(JS, 'tg-views-time.js'), 'utf8');
+  assert.strictEqual((time.match(/tip: F\.day\(d\.day\)/g) || []).length, 2); assert.ok(!/(names\[i\]|dn) \+ ' ' \+ F\.day/.test(time));
+  assert.ok(/^Mo\.?, 14\.12\.$/.test(core.fmtDayShort('2026-12-14', 'de')));
+  assert.ok(time.includes("t('flex_why'") && people.includes("t('abs_overlap')") && people.includes("t('sick_replaces'"));
+});
+
 console.log((n - failed) + '/' + n + ' Tests bestanden');
 process.exit(failed ? 1 : 0);

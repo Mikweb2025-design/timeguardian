@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0] - 2026-12-30
+
+* **Krank im Urlaub.** Kranktage lassen sich jetzt eintragen, obwohl für die Zeit schon Urlaub (oder Gleitzeit, Dienstreise) besteht. Mit der Genehmigung nimmt die App sie aus dem Urlaub heraus, teilt ihn wenn nötig in zwei Teile und schreibt die Urlaubstage wieder gut. Der Chef sieht vorher, welcher Zeitraum gekürzt wird; Kalender und Änderungsprotokoll ziehen mit.
+* Andere Überschneidungen von Abwesenheiten werden verständlich erklärt, statt von einer „Buchung“ zu sprechen.
+* **Gleitzeit zeigt ihre Wirkung.** Woche, Monat, Zeitkonto und Arbeitszeitnachweis nennen jetzt, wie viele Stunden durch Gleitzeit wirklich abgebaut wurden. Wer trotz Gleitzeit sein volles Soll gebucht hat, sieht 0:00 und den Grund dafür. Das Formular sagt es bei vergangenen Tagen schon vor dem Senden. Die Berechnung des Saldos ist unverändert.
+* Behoben: Im Tooltip der Diagramme stand der Wochentag doppelt („Mo Mo., 14.12.“).
+* API: `takenMin` an Gleittagen, `flexMin` in `history` und in der Zusammenfassung des Nachweises, `netMin` bei `GET /api/absences/flex`, `replaces` bei offenen Anträgen. Keine Datenbankänderung. Deutsch, Englisch, Italienisch.
+
 ## [0.13.0] - 2026-12-30
 
 * **Day detective (everyone).** Forgot to clock in or out? The new page "Day detective" reconstructs the day from your own traces in Nextcloud (activity: files, shares, calendar, plus your appointments) and draws it on a timeline: booked time, the reconstructed time, and every trace under it. Drag the ends, untick what was not work, and take it over with one click into the usual booking, edit or correction dialog.

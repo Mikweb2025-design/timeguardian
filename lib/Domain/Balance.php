@@ -74,6 +74,17 @@ final class Balance {
 	}
 
 	/**
+	 * What flex time really took from the account on a finished day: the part of the target that stayed open, at most the
+	 * hours asked for. 0 = the whole target was booked anyway. null = no flex time or no target on this day.
+	 */
+	public static function flexTaken(?array $absence, int $soll, int $net): ?int {
+		if (($absence['kind'] ?? null) !== 'flex' || $soll === 0) {
+			return null;
+		}
+		return min($absence['minutes'] ?? $soll, max(0, $soll - $net));
+	}
+
+	/**
 	 * One day of the account.
 	 * @return array{sollMin:int,netMin:int,creditMin:int,deltaMin:int}
 	 */
@@ -136,6 +147,10 @@ final class Balance {
 			$months[$ym]['creditMin'] += $x['creditMin'];
 			$months[$ym]['deltaMin'] += $x['deltaMin'];
 			$months[$ym]['balanceMin'] = $bal;
+			$taken = self::flexTaken($abs[$d] ?? null, $x['sollMin'], $x['netMin']);
+			if ($taken !== null) {
+				$months[$ym]['flexMin'] = ($months[$ym]['flexMin'] ?? 0) + $taken; // already part of deltaMin
+			}
 		}
 		$acc = 0;
 		$payout = 0;

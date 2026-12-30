@@ -23,7 +23,7 @@ final class Timesheet {
 		'de' => [
 			'title' => 'Arbeitszeitnachweis', 'person' => 'Mitarbeiter/in', 'period' => 'Zeitraum', 'printed' => 'Erstellt am', 'target_week' => 'Wochensoll',
 			'c_date' => 'Datum', 'c_dow' => 'Tag', 'c_start' => 'Beginn', 'c_end' => 'Ende', 'c_pause' => 'Pause', 'c_net' => 'Netto', 'c_soll' => 'Soll', 'c_delta' => '+/−', 'c_note' => 'Bemerkung',
-			'sum' => 'Summe', 'summary' => 'Monatsübersicht', 's_soll' => 'Soll-Arbeitszeit', 's_net' => 'Ist-Arbeitszeit (netto)', 's_credit' => 'Gutschrift (Urlaub, Krank, Dienstreise)',
+			'sum' => 'Summe', 'summary' => 'Monatsübersicht', 's_flex' => 'Durch Gleitzeit abgebaut (enthalten)', 'flex_taken' => '{time} h abgebaut', 's_soll' => 'Soll-Arbeitszeit', 's_net' => 'Ist-Arbeitszeit (netto)', 's_credit' => 'Gutschrift (Urlaub, Krank, Dienstreise)',
 			's_delta' => 'Differenz im Monat', 's_balance' => 'Zeitkonto am Monatsende', 's_remote' => 'Tage mit mobiler Arbeit', 's_viol' => 'ArbZG-Verstöße / Hinweise',
 			'vac' => 'Urlaubskonto', 'v_ent' => 'Jahresanspruch', 'v_basis' => 'Berechnung', 'v_ent_scaled' => 'Standard {days} Tage × {wd}/5 Arbeitstage', 'v_carry' => 'Übertrag Vorjahr', 'v_expired' => 'davon verfallen', 'v_taken' => 'genommen', 'v_planned' => 'geplant (genehmigt)', 'v_pending' => 'beantragt', 'v_left' => 'Resturlaub',
 			'proj' => 'Stunden je Projekt', 'no_project' => 'ohne Projekt', 'viol' => 'Prüfung nach Arbeitszeitgesetz', 'no_viol' => 'Keine Verstöße festgestellt.',
@@ -38,7 +38,7 @@ final class Timesheet {
 		'en' => [
 			'title' => 'Timesheet', 'person' => 'Employee', 'period' => 'Period', 'printed' => 'Created on', 'target_week' => 'Weekly target',
 			'c_date' => 'Date', 'c_dow' => 'Day', 'c_start' => 'Start', 'c_end' => 'End', 'c_pause' => 'Break', 'c_net' => 'Net', 'c_soll' => 'Target', 'c_delta' => '+/−', 'c_note' => 'Notes',
-			'sum' => 'Total', 'summary' => 'Month summary', 's_soll' => 'Target working time', 's_net' => 'Actual working time (net)', 's_credit' => 'Credit (vacation, sick, business trip)',
+			'sum' => 'Total', 'summary' => 'Month summary', 's_flex' => 'Used as flex time (included)', 'flex_taken' => '{time} h used', 's_soll' => 'Target working time', 's_net' => 'Actual working time (net)', 's_credit' => 'Credit (vacation, sick, business trip)',
 			's_delta' => 'Difference this month', 's_balance' => 'Time account at month end', 's_remote' => 'Days with remote work', 's_viol' => 'ArbZG violations / hints',
 			'vac' => 'Vacation account', 'v_ent' => 'Annual entitlement', 'v_basis' => 'Basis', 'v_ent_scaled' => 'default {days} days × {wd}/5 working days', 'v_carry' => 'Carried over', 'v_expired' => 'of which expired', 'v_taken' => 'taken', 'v_planned' => 'planned (approved)', 'v_pending' => 'requested', 'v_left' => 'Remaining',
 			'proj' => 'Hours per project', 'no_project' => 'no project', 'viol' => 'Check against the German working time act', 'no_viol' => 'No violations found.',
@@ -53,7 +53,7 @@ final class Timesheet {
 		'it' => [
 			'title' => 'Foglio presenze', 'person' => 'Dipendente', 'period' => 'Periodo', 'printed' => 'Creato il', 'target_week' => 'Ore settimanali',
 			'c_date' => 'Data', 'c_dow' => 'Giorno', 'c_start' => 'Inizio', 'c_end' => 'Fine', 'c_pause' => 'Pausa', 'c_net' => 'Nette', 'c_soll' => 'Previste', 'c_delta' => '+/−', 'c_note' => 'Note',
-			'sum' => 'Totale', 'summary' => 'Riepilogo del mese', 's_soll' => 'Ore previste', 's_net' => 'Ore lavorate (nette)', 's_credit' => 'Accredito (ferie, malattia, trasferta)',
+			'sum' => 'Totale', 'summary' => 'Riepilogo del mese', 's_flex' => 'Recupero ore (già incluso)', 'flex_taken' => '{time} h recuperate', 's_soll' => 'Ore previste', 's_net' => 'Ore lavorate (nette)', 's_credit' => 'Accredito (ferie, malattia, trasferta)',
 			's_delta' => 'Differenza nel mese', 's_balance' => 'Conto ore a fine mese', 's_remote' => 'Giorni di lavoro da remoto', 's_viol' => 'Violazioni / avvisi ArbZG',
 			'vac' => 'Conto ferie', 'v_ent' => 'Spettanza annua', 'v_basis' => 'Calcolo', 'v_ent_scaled' => 'standard {days} giorni × {wd}/5 giorni lavorativi', 'v_carry' => 'Riporto anno precedente', 'v_expired' => 'di cui scaduti', 'v_taken' => 'godute', 'v_planned' => 'pianificate (approvate)', 'v_pending' => 'richieste', 'v_left' => 'Ferie residue',
 			'proj' => 'Ore per progetto', 'no_project' => 'senza progetto', 'viol' => 'Verifica secondo la legge tedesca sull\'orario di lavoro', 'no_viol' => 'Nessuna violazione rilevata.',
@@ -141,7 +141,8 @@ final class Timesheet {
 				$notes[] = (string)$d['holiday']['name'];
 			}
 			if (!empty($d['absence'])) {
-				$notes[] = Messages::kind((string)$d['absence']['kind'], $lang, $d['absence']['minutes'] ?? null);
+				$notes[] = Messages::kind((string)$d['absence']['kind'], $lang, $d['absence']['minutes'] ?? null)
+					. (isset($d['absence']['takenMin']) ? ': ' . self::t('flex_taken', $lang, ['time' => self::hm((int)$d['absence']['takenMin'])]) : '');
 			}
 			$locs = [];
 			$projs = [];
@@ -210,12 +211,14 @@ final class Timesheet {
 		$rows = self::rows($s);
 		$f = self::findings($s);
 		$bad = count(array_filter($f, static fn ($x) => $x['level'] === Rules::LEVEL_VIOLATION));
+		$flex = array_filter(array_map(static fn ($d) => $d['absence']['takenMin'] ?? null, $s['days']), static fn ($m) => $m !== null);
 		return [
 			'sollMin' => (int)$s['totals']['sollMin'],
 			'netMin' => (int)$s['totals']['netMin'],
 			'creditMin' => (int)$s['totals']['creditMin'],
 			'deltaMin' => (int)$s['totals']['deltaMin'],
 			'balanceMin' => (int)($s['balanceMin'] ?? 0),
+			'flexMin' => $flex === [] ? null : array_sum($flex),
 			'remoteDays' => count(array_filter($rows, static fn ($r) => $r['remote'])),
 			'violations' => $bad,
 			'hints' => count($f) - $bad,
@@ -387,6 +390,7 @@ final class Timesheet {
 			[self::t('s_soll', $lang), self::hm($sum['sollMin']) . ' h'],
 			[self::t('s_net', $lang), self::hm($sum['netMin']) . ' h'],
 			[self::t('s_credit', $lang), self::hm($sum['creditMin']) . ' h'],
+			...($sum['flexMin'] === null ? [] : [[self::t('s_flex', $lang), self::hm($sum['flexMin']) . ' h']]),
 			[self::t('s_delta', $lang), self::signed($sum['deltaMin']) . ' h', true],
 			[self::t('s_balance', $lang), self::signed($sum['balanceMin']) . ' h', true],
 			[self::t('s_remote', $lang), (string)$sum['remoteDays']],
@@ -543,6 +547,7 @@ final class Timesheet {
 		};
 		$h .= '<div class="cols"><section><h2>' . self::e(self::t('summary', $lang)) . '</h2>' . $dl([
 			[self::t('s_soll', $lang), self::hm($sum['sollMin']) . ' h'], [self::t('s_net', $lang), self::hm($sum['netMin']) . ' h'], [self::t('s_credit', $lang), self::hm($sum['creditMin']) . ' h'],
+			...($sum['flexMin'] === null ? [] : [[self::t('s_flex', $lang), self::hm($sum['flexMin']) . ' h']]),
 			[self::t('s_delta', $lang), self::signed($sum['deltaMin']) . ' h', true], [self::t('s_balance', $lang), self::signed($sum['balanceMin']) . ' h', true],
 			[self::t('s_remote', $lang), (string)$sum['remoteDays']], [self::t('s_viol', $lang), $sum['violations'] . ' / ' . $sum['hints']],
 		]) . '</section>';

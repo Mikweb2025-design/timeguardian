@@ -24,7 +24,9 @@
   function absencePill(d) {
     var a = d.absence;
     if (a.kind === 'flex' && !d.sollMin) { return M.pill(t('flex_free'), 'info'); }
-    return M.pill(kindLabel(a.kind, a.minutes), 'info');
+    var pill = M.pill(kindLabel(a.kind, a.minutes) + (a.takenMin != null ? ' · ' + t('flex_taken', { time: F.hm(a.takenMin) }) : ''), 'info');
+    // voll gebucht trotz Gleitzeit: nichts abgebaut, der Grund steht dabei
+    return a.takenMin != null && a.takenMin < Math.min(a.minutes || d.sollMin, d.sollMin) ? h('span', null, pill, h('small', { 'class': 'tg-muted tg-flexwhy' }, t('flex_why', { net: F.hm(d.netMin), soll: F.hm(d.sollMin) }))) : pill;
   }
 
   /* Eintragszeile mit Aktionen */
@@ -267,7 +269,7 @@
     var names = F.dayNames(), today = F.today();
     return wk.days.map(function (d, i) {
       return { date: d.day, label: names[i], net: d.netMin, flag: dayFlag(d), absent: !!((d.absence && !d.absence.minutes) || d.holiday), today: d.day === today, weekend: i >= 5,
-        tip: names[i] + ' ' + F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind, d.absence.minutes) : '') };
+        tip: F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind, d.absence.minutes) : '') };
     });
   }
   function dayTableRows(days, ctx) {
@@ -339,8 +341,7 @@
       if (ts) { wrap.appendChild(timesheetCard(ctx, ts, ym)); }
       var today = F.today();
       var items = mo.days.map(function (d) {
-        var dn = F.dayNames()[d.dow];
-        return { date: d.day, label: String(+d.day.slice(8)), net: d.netMin, flag: dayFlag(d), absent: !!((d.absence && !d.absence.minutes) || d.holiday), today: d.day === today, weekend: d.dow >= 5, tip: dn + ' ' + F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind, d.absence.minutes) : '') };
+        return { date: d.day, label: String(+d.day.slice(8)), net: d.netMin, flag: dayFlag(d), absent: !!((d.absence && !d.absence.minutes) || d.holiday), today: d.day === today, weekend: d.dow >= 5, tip: F.day(d.day) + ': ' + F.hm(d.netMin) + (d.holiday ? ' · ' + d.holiday.name : '') + (d.absence ? ' · ' + kindLabel(d.absence.kind, d.absence.minutes) : '') };
       });
       wrap.appendChild(M.card(t('chart_hours'), [h('div', { 'class': 'tg-chartbox tg-chartbox--scroll' }, TG.charts.bars(items, { W: 760, H: 250, dayTarget: 480, dayLimit: 600, showValues: false, maxBar: 18, fill: 0.7, label: t('chart_hours') + ' ' + label })), chartLegend()]));
       if (mo.byProject && mo.byProject.length) {
@@ -489,7 +490,7 @@
             : [];
         };
         var rows = hist.slice().reverse().map(function (r) {
-          return { cells: [{ node: h('span', null, h('b', null, core.fmtMonth(r.ym, TG.i18n.lang())), r.carryMin != null ? h('div', { 'class': 'tg-muted' }, t('ot_carry_row', { time: F.sgn(r.carryMin) })) : null) }, F.hm(r.sollMin), F.hm(r.istMin), r.creditMin ? F.hm(r.creditMin) : '–', { node: h('span', { 'class': r.deltaMin < 0 ? 'tg-neg' : r.deltaMin > 0 ? 'tg-pos' : '' }, F.sgn(r.deltaMin)) }].concat(splitRows(r), [{ node: h('b', null, F.sgn(r.balanceMin)) }]) };
+          return { cells: [{ node: h('span', null, h('b', null, core.fmtMonth(r.ym, TG.i18n.lang())), r.carryMin != null ? h('div', { 'class': 'tg-muted' }, t('ot_carry_row', { time: F.sgn(r.carryMin) })) : null, r.flexMin != null ? h('div', { 'class': 'tg-muted' }, t('flex_row', { time: F.hm(r.flexMin) })) : null) }, F.hm(r.sollMin), F.hm(r.istMin), r.creditMin ? F.hm(r.creditMin) : '–', { node: h('span', { 'class': r.deltaMin < 0 ? 'tg-neg' : r.deltaMin > 0 ? 'tg-pos' : '' }, F.sgn(r.deltaMin)) }].concat(splitRows(r), [{ node: h('b', null, F.sgn(r.balanceMin)) }]) };
         });
         wrap.appendChild(M.card(t('months'), table([[t('col_month')], [t('col_soll')], [t('col_ist')], [t('col_credit')], [t('col_delta')]].concat(splitHead, [[t('balance')]]), rows), null, 'tg-section--table'));
       }

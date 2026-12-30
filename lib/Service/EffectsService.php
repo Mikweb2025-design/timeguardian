@@ -120,6 +120,14 @@ class EffectsService {
 		return $eventUid;
 	}
 
+	/** the days changed or a part was split off: only the calendar follows; returns the event uid (when one was written) */
+	public function absenceMoved(Absence $a): ?string {
+		if ($a->getStatus() !== 'approved') {
+			return null;
+		}
+		return $this->calendar->syncAbsence($a, $this->access->displayName($a->getUid()), $this->userConf->langOf($a->getUid()));
+	}
+
 	public function absenceRemoved(Absence $a): void {
 		$this->calendar->removeAbsence($a);
 		$this->safe('dismiss absence', fn () => $this->notifications->dismissForAll($this->access->chefUids(), 'absence', (string)$a->getId()));

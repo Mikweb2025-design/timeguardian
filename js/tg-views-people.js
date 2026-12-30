@@ -33,7 +33,7 @@
         var pl = h('ul', { 'class': 'tg-reqs' });
         pending.forEach(function (a) {
           pl.appendChild(h('li', { 'class': 'tg-req' },
-            h('div', { 'class': 'tg-req__main' }, h('b', null, a.name || a.uid), M.pill(VT().kindLabel(a.kind), 'info'), h('span', null, rangeText(a) + ' · ' + amountText(a)), a.note ? h('div', { 'class': 'tg-muted' }, a.note) : null),
+            h('div', { 'class': 'tg-req__main' }, h('b', null, a.name || a.uid), M.pill(VT().kindLabel(a.kind), 'info'), h('span', null, rangeText(a) + ' · ' + amountText(a)), (a.replaces || []).map(function (o) { return h('div', { 'class': 'tg-hint' }, t('sick_replaces', { kind: VT().kindLabel(o.kind), range: rangeText(o) })); }), a.note ? h('div', { 'class': 'tg-muted' }, a.note) : null),
             h('div', { 'class': 'tg-req__act' }, M.btn(t('approve'), 'check', function () { decide(a, 'approve'); }, 'tg-btn--sm tg-btn--primary'), M.btn(t('reject'), 'close', function () { noteDialog(t('reject_t'), t('reject_note'), t('reject'), true).then(function (n) { if (n !== null) { decide(a, 'reject', n); } }); }, 'tg-btn--sm'))));
         });
         wrap.appendChild(M.card(t('abs_pending'), pending.length ? pl : M.empty(t('abs_none_pending'), 'check')));
@@ -51,15 +51,16 @@
       var part = ui.select([['day', t('flex_whole')], ['hours', t('flex_hours')]], 'day', { 'class': 'tg-input' });
       var hours = h('input', { type: 'text', inputmode: 'text', maxlength: '6', placeholder: t('flex_ph'), 'class': 'tg-input', autocomplete: 'off' });
       var toField = ui.field(t('abs_to'), to), hoursField = ui.field(t('flex_amount'), hours), info = h('p', { 'class': 'tg-hint', 'aria-live': 'polite' });
+      var sickInfo = h('p', { 'class': 'tg-hint' }, t('sick_info'));
       var flexRow = h('div', { 'class': 'tg-row3' }, ui.field(t('flex_part'), part), hoursField), seq = 0;
       function partial() { return kind.value === 'flex' && part.value === 'hours'; }
       function showFlex() {
         var isFlex = kind.value === 'flex', my = ++seq;
-        flexRow.hidden = info.hidden = !isFlex; toField.hidden = partial(); hoursField.hidden = !partial();
+        flexRow.hidden = info.hidden = !isFlex; sickInfo.hidden = kind.value !== 'sick'; toField.hidden = partial(); hoursField.hidden = !partial();
         if (!isFlex || !from.value) { return; }
         api.flexCost(from.value, partial() ? from.value : to.value || from.value).then(function (r) {
           if (my !== seq) { return; }
-          info.textContent = !r.flexMin ? t('f_abs_free') : partial() ? t('flex_info_hours', { time: F.hm(r.flexMin) }) : t('flex_info_day', { time: F.hm(r.flexMin) });
+          info.textContent = !r.flexMin ? t('f_abs_free') : r.netMin != null ? t('flex_info_past', { soll: F.hm(r.flexMin), net: F.hm(r.netMin), time: F.hm(Math.max(0, r.flexMin - r.netMin)) }) : partial() ? t('flex_info_hours', { time: F.hm(r.flexMin) }) : t('flex_info_day', { time: F.hm(r.flexMin) });
         }, function () { if (my === seq) { info.textContent = ''; } });
       }
       [kind, part, from, to].forEach(function (el) { el.addEventListener('change', showFlex); });
@@ -76,16 +77,16 @@
           ctx.reload();
         }, function (er) {
           submit.disabled = false;
-          var m = er && er.data && er.data.fields ? er.data.fields.map(function (f) { return t('f_abs_' + f); }).join(' ') : M.valMsg(er);
+          var m = er && er.data && er.data.fields ? er.data.fields.map(function (f) { return t('f_abs_' + f); }).join(' ') : er && er.code === 'overlap' ? t('abs_overlap') : M.valMsg(er);
           err.textContent = m; err.removeAttribute('hidden');
         });
-      } }, h('div', { 'class': 'tg-row3' }, ui.field(t('abs_kind'), kind), ui.field(t('abs_from'), from), toField), flexRow, info, ui.field(t('f_note_l'), note), err, h('div', null, submit));
+      } }, h('div', { 'class': 'tg-row3' }, ui.field(t('abs_kind'), kind), ui.field(t('abs_from'), from), toField), flexRow, info, sickInfo, ui.field(t('f_note_l'), note), err, h('div', null, submit));
       wrap.appendChild(M.card(t('abs_request'), form));
 
       // Liste
       var rows = mine.map(function (a) {
         var del = (a.status !== 'rejected') ? h('button', { type: 'button', 'class': 'tg-iconbtn tg-iconbtn--danger', title: t('abs_cancel'), 'aria-label': t('abs_cancel'), onclick: function () {
-          ui.confirm(t('abs_cancel_t'), t('abs_cancel_p', { range: rangeText(a) }), t('abs_cancel'), t('cancel'), true).then(function (ok) { if (ok) { api.deleteAbsence(a.id).then(function () { ui.toast(t('deleted'), 'ok'); ctx.reload(); }, function (e) { ui.toast(M.valMsg(e), 'err'); }); } });
+          ui.confirm(t('abs_cancel_t'), t('abs_cancel_p', { range: rangeText(a) }) + (a.kind === 'sick' && a.status === 'approved' ? ' ' + t('sick_cancel') : ''), t('abs_cancel'), t('cancel'), true).then(function (ok) { if (ok) { api.deleteAbsence(a.id).then(function () { ui.toast(t('deleted'), 'ok'); ctx.reload(); }, function (e) { ui.toast(M.valMsg(e), 'err'); }); } });
         } }, ui.icon('trash', 18)) : null;
         return { cells: [{ node: M.pill(VT().kindLabel(a.kind), 'info') }, rangeText(a), amountText(a), { node: M.pill(t('status_' + a.status), STATUS_TONE[a.status]) }, a.note || '–', { node: del }] };
       });

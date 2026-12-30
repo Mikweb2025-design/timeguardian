@@ -507,3 +507,5 @@ button.tg-chipp { cursor: pointer; } button.tg-chipp:hover { transform: translat
   .tg-c-line { stroke-dasharray: none; } .tg-il-okline { stroke-dashoffset: 0; }
   .tg-btn:hover, .tg-kpi:hover, button.tg-chipp:hover { transform: none; }
 }
+
+.tg-flexwhy { display: block; margin-top: 2px; }
