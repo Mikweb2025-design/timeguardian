@@ -454,6 +454,183 @@
     return { days: days, goal: goal, take: take, target: target, total: total, short: Math.max(0, target - total), over: Math.max(0, total - target), flexDays: flex.length, week48: total > 2880 };
   }
 
+  /* ---------- 0.15: Spielraum (reine Logik) ---------- */
+  // Minuten sind vergangene Minuten ab der örtlichen Mitternacht des Tages; an Umstellungstagen weicht die Uhr davon ab.
+  var HR_DAY10 = 600, HR_DAY8 = 480, HR_REST = 660, HR_WEEK = 2880, HR_SPAN = 28;
+  function hrWall(d, e) { return e >= d.len ? e - d.len + 1440 : d.dst && e >= d.dst.at ? e + d.dst.by : e; } // ab 1440: Folgetag
+  function hrElapsed(d, w) {
+    if (w >= 1440) { return w - 1440 + d.len; }
+    if (!d.dst) { return w; }
+    return w - d.dst.by >= d.dst.at ? w - d.dst.by : Math.min(w, d.dst.at);
+  }
+  // erster Tag des Ausgleichszeitraums, der mit `day` endet (Spiegel von Headroom::windowStart)
+  function hrWindowStart(day, win) {
+    if (win !== '6m') { return addDays(day, win === '4w' ? -27 : -167); }
+    var ym = addMonths(ymOf(day), -6);
+    return addDays(ym + '-01', Math.min(+day.slice(8, 10), daysInMonth(ym)));
+  }
+  // höchste Nettozeit eines Tages (Spiegel von Headroom::limit)
+  function hrLimit(surplus, allow, span, win) {
+    if (span >= (win === '4w' ? 27 : HR_SPAN) && allow + surplus < HR_DAY10) { return { cap: Math.max(HR_DAY8, allow + surplus), rule: 'avg' }; }
+    return { cap: HR_DAY10, rule: 'day10' };
+  }
+  function hrBetween(a, b) { return Math.round((parseDay(b) - parseDay(a)) / DAY_MS); }
+
+  /**
+   * Rechnet den Korridor: erst die Vergangenheit, dann Tag für Tag nach vorn. Jeder Tag bekommt seine Decke aus allem davor.
+   * o: {win: '24w'|'6m'|'4w', pins: {day: Uhrzeit des Feierabends in Minuten, ab 1440 am Folgetag; 0 = frei}}
+   */
+  function hrSolve(model, o) {
+    var win = o.win, pins = o.pins || {}, P = [0], net = [], allow = [];
+    model.past.forEach(function (p) { net.push(p[0]); allow.push(p[1]); P.push(P[P.length - 1] + p[1] - p[0]); });
+    var base = model.past.length;
+    function limitAt(i, day, al) { // i = Index des Tages ab pastFrom
+      var from = Math.max(0, hrBetween(model.pastFrom, hrWindowStart(day, win)));
+      var s0 = model.first === null ? i : Math.max(from, hrBetween(model.pastFrom, model.first));
+      var l = hrLimit(P[i] - P[from], al, Math.max(0, i - s0), win);
+      l.surplus = P[i] - P[from]; l.span = Math.max(0, i - s0); l.from = from;
+      return l;
+    }
+    function weekBefore(i, day) { var s = 0; for (var k = Math.max(0, i - dow(day)); k < i; k++) { s += net[k]; } return s; }
+    function finish(x, l, i) {
+      x.cap = l.cap; x.rule = l.rule; x.surplus = l.surplus; x.week = weekBefore(i, x.day);
+      x.soft = Math.max(0, Math.min(l.cap, HR_WEEK - x.week));
+    }
+    var prev = null;
+    function floorOf(len) { return prev === null ? null : Math.max(0, prev + HR_REST - len); }
+
+    var recent = model.recent.map(function (d, k) {
+      var i = base - model.recent.length + k, x = { day: d.day, d: d, kind: d.kind, label: d.label, past: true, missing: d.missing, start: d.start, end: d.end, net: d.net, pause: d.pause };
+      x.floor = k ? floorOf(model.recent[k - 1].len) : null;
+      finish(x, limitAt(i, d.day, d.kind === 'work' || d.kind === 'off' || d.kind === 'flex' ? HR_DAY8 : 0), i);
+      x.capEnd = d.start === null ? null : d.start + elasticGross(x.cap, 0, d.pause); x.softEnd = d.start === null ? null : d.start + elasticGross(x.soft, 0, d.pause);
+      x.warn = warns(x);
+      prev = d.end;
+      return x;
+    });
+    function warns(x) {
+      var w = [];
+      if (x.net > x.cap) { w.push(x.net > HR_DAY10 ? 'day10' : 'avg'); }
+      if (x.net > 0 && x.floor !== null && x.start < x.floor) { w.push('rest'); }
+      if (x.net > 0 && x.week <= HR_WEEK && x.week + x.net > HR_WEEK) { w.push('week'); }
+      return w;
+    }
+
+    var days = model.days.map(function (d, k) {
+      var i = base + k, now = k === 0, l = limitAt(i, d.day, d.allow), x = { day: d.day, d: d, kind: d.kind, label: d.label, past: false, state: d.state, requested: d.requested };
+      var before = k ? model.days[k - 1] : model.recent[model.recent.length - 1];
+      x.floor = before ? floorOf(before.len) : null;
+      var pin = pins[d.day] === undefined ? null : hrElapsed(d, pins[d.day]);
+      x.pinned = pin !== null; x.moved = false;
+      finish(x, l, i);
+      if (d.state === 'plan') {
+        var usual = hrElapsed(d, d.usualStart), s = usual;
+        if (x.floor !== null && x.floor > s) { s = ceil5(x.floor); x.moved = true; }
+        var late = d.day === model.today && model.nowMin > s, isToday = d.day === model.today;
+        var t0 = isToday && model.anchor === model.today ? model.nowMin : 0;
+        if (late && t0) { s = ceil5(t0); x.moved = false; }
+        x.start = s;
+        x.endOf = function (n) { return n > 0 ? s + elasticGross(n, d.usualPause, 0) : s; };
+        if (pin !== null) { x.net = pin > s ? elasticNet(pin - s, d.usualPause, 0) : 0; x.end = Math.max(s, pin); }
+        else {
+          // nicht eingestempelt und der halbe übliche Tag ist vorbei: kein ganzer Arbeitstag wird mehr angenommen
+          x.net = late && t0 > usual + elasticGross(d.soll, d.usualPause, 0) / 2 ? 0 : d.soll;
+          x.end = x.endOf(x.net);
+        }
+        x.pause = x.end - s - x.net;
+        if (!x.net) { x.end = x.start; x.pause = 0; }
+      } else {
+        // laufender Tag: dieselbe Rechnung wie der Feierabend-Rechner (gesetzliche Pause, schon genommene zählt)
+        var gap = d.state === 'done' && model.nowMin - d.end >= 15 ? model.nowMin - d.end : 0, pause = d.pause + gap;
+        x.start = d.start;
+        x.endOf = function (n) { return n <= d.net ? (d.state === 'done' && n === d.net ? d.end : model.nowMin - (d.net - n)) : model.nowMin + n - d.net + Math.max(0, elasticPause(n, 0) - pause); };
+        if (pin !== null) {
+          var n = d.net + Math.max(0, pin - model.nowMin);
+          while (n > d.net && x.endOf(n) > pin) { n--; }
+          x.net = n; x.end = n > d.net ? pin : x.endOf(d.net);
+        } else { x.net = d.state === 'done' ? d.net : Math.max(d.net, d.soll); x.end = d.state === 'running' && x.net === d.net ? model.nowMin : x.endOf(x.net); }
+        x.pause = Math.max(0, x.end - x.start - x.net);
+      }
+      x.capEnd = x.endOf(x.cap); x.softEnd = x.endOf(x.soft);
+      x.warn = warns(x);
+      net.push(x.net); allow.push(d.allow); P.push(P[P.length - 1] + d.allow - x.net);
+      prev = x.net > 0 || d.state !== 'plan' ? x.end : null;
+      x.after = { surplus: P[i + 1] - P[Math.max(0, hrBetween(model.pastFrom, hrWindowStart(addDays(d.day, 1), win)))] };
+      return x;
+    });
+
+    // Schnitt je Werktag über den Zeitraum, der gestern endete
+    var a = limitAt(base, model.anchor, 0), sumN = 0, sumA = 0;
+    for (var q = a.from; q < base; q++) { sumN += net[q]; sumA += allow[q]; }
+    return { win: win, recent: recent, days: days, net: net, allow: allow,
+      avg: sumA > 0 ? sumN * HR_DAY8 / sumA : null, surplus: a.surplus, span: a.span, thin: a.span < (win === '4w' ? 27 : HR_SPAN),
+      full: a.span >= base - a.from - 1 && a.from > 0, from: model.pastFrom && addDays(model.pastFrom, a.from), missing: model.past.slice(a.from).filter(function (p) { return p[2] === 'm'; }).length };
+  }
+
+  // Wochen im Zeitraum: wie weit über oder unter 8 h je Werktag, und an welchem Tag sie ganz herausgefallen sind
+  function hrWeeks(model, win) {
+    var from = Math.max(0, hrBetween(model.pastFrom, hrWindowStart(model.anchor, win))), out = [], cur = null;
+    for (var i = from; i < model.past.length; i++) {
+      var day = addDays(model.pastFrom, i), p = model.past[i], mon = monday(day);
+      if (!cur || cur.monday !== mon) { cur = { monday: mon, last: day, net: 0, allow: 0, missing: 0, days: 0 }; out.push(cur); }
+      cur.last = day; cur.net += p[0]; cur.allow += p[1];
+      if (p[2] === 'm') { cur.missing++; }
+      if (p[2] !== 'x') { cur.days++; }
+    }
+    out = out.filter(function (w) { return w.days; });
+    out.forEach(function (w) {
+      w.over = w.net - w.allow;
+      var d = addDays(w.last, win === '4w' ? 27 : win === '6m' ? 180 : 167);
+      while (hrWindowStart(d, win) <= w.last) { d = addDays(d, 1); }
+      w.out = d;
+    });
+    return out;
+  }
+
+  /**
+   * Ersatzruhetage (§ 11 Abs. 3): jeder gearbeitete Sonntag braucht innerhalb von zwei Wochen, jeder Feiertag auf einem
+   * Werktag innerhalb von acht Wochen einen ganz freien Werktag; der Arbeitstag zählt mit, der freie Tag darf davor liegen.
+   */
+  function hrDuties(model, res) {
+    var base = model.past.length, D = model.past.map(function (p, i) { return { day: addDays(model.pastFrom, i), code: p[2], worked: !!p[3] }; });
+    res.days.forEach(function (x, k) {
+      var code = x.kind === 'sunday' ? 's' : x.kind === 'holiday' ? 'h' : x.kind === 'absence' ? 'a' : 'w';
+      var spill = D.length && k && res.days[k - 1].end > res.days[k - 1].d.len && res.days[k - 1].net > 0;
+      D.push({ day: x.day, code: code, worked: x.net > 0 || x.d.worked || !!spill, plan: !x.d.worked });
+    });
+    var duties = [], first = model.first === null ? D.length : Math.max(0, hrBetween(model.pastFrom, model.first));
+    D.forEach(function (d, i) {
+      var sunday = dow(d.day) === 6;
+      if (!d.worked || d.code === 'x' || !(sunday || d.code === 'h')) { return; }
+      var reach = sunday ? 13 : 55;
+      duties.push({ day: d.day, i: i, sunday: sunday, from: i - reach, to: i + reach, until: addDays(d.day, reach), free: null, plan: !!d.plan });
+    });
+    for (var i = first; i < D.length; i++) {
+      if (D[i].code !== 'w' || D[i].worked) { continue; }
+      var best = null;
+      duties.forEach(function (u) { if (u.free === null && u.from <= i && u.to >= i && (!best || u.to < best.to)) { best = u; } });
+      if (best) { best.free = D[i].day; best.freePlan = i >= base; }
+    }
+    return duties.filter(function (u) {
+      u.status = u.free !== null ? 'ok' : u.to < base ? 'missed' : 'due';
+      return u.from >= first || u.status !== 'missed';
+    });
+  }
+
+  // was ein Wunsch an den anderen Tagen verschiebt: [{day, what: 'start'|'cap'|'soft', from, to, rule}]
+  function hrDiff(a, b) {
+    var out = [];
+    b.days.forEach(function (y, k) {
+      var x = a.days[k];
+      if (y.pinned) { return; }
+      if (y.start !== x.start && y.net > 0) { out.push({ day: y.day, what: 'start', from: hrWall(x.d, x.start), to: hrWall(y.d, y.start), rule: 'rest' }); }
+      if (y.cap !== x.cap && (y.net > 0 || (y.kind !== 'sunday' && y.kind !== 'holiday'))) { out.push({ day: y.day, what: 'cap', from: x.cap, to: y.cap, rule: y.cap < x.cap ? y.rule : x.rule }); }
+      // ein freier Werktag trägt weniger, oder ein geplanter Tag bringt die Woche neu über 48 h
+      if ((y.warn.indexOf('week') >= 0 && x.warn.indexOf('week') < 0) || (!y.net && y.kind === 'off' && y.soft < x.soft && y.soft < y.cap)) { out.push({ day: y.day, what: 'week', from: x.soft, to: y.soft, rule: 'week' }); }
+    });
+    return out;
+  }
+
   /* ---------- Regelvorschau für manuelle Buchung (Spiegel der Server-Regeln, Server ist maßgeblich) ---------- */
   // blocks: [{startMin,endMin,pauseMin}] des Tages inkl. Kandidat; prevEndMin: Ende des Vortags relativ zu 00:00 dieses Tages (negativ) oder null
   function previewRules(blocks, prevEndMin, dowIdx) {
@@ -700,7 +877,8 @@
     parseScanText: parseScanText, sameApp: sameApp, CODE_RE: CODE_RE, TOKEN_RE: TOKEN_RE,
     clockTz: clockTz, fmtDayShort: fmtDayShort, fmtDayLong: fmtDayLong, fmtDayMonth: fmtDayMonth, fmtMonth: fmtMonth, fmtMonthShort: fmtMonthShort, fmtDateTime: fmtDateTime,
     previewRules: previewRules, blocksOverlap: blocksOverlap,
-    elasticSolve: elasticSolve, detect: detect, detCases: detCases, detOpenDay: detOpenDay, detSessions: detSessions, traceKey: traceKey, median: median, lifeJudge: lifeJudge, lifeStats: lifeStats, lifeDrift: lifeDrift, lifeWeekdays: lifeWeekdays, dialPoint: dialPoint, dialArc: dialArc, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
+    hrWall: hrWall, hrElapsed: hrElapsed, hrWindowStart: hrWindowStart, hrLimit: hrLimit, hrSolve: hrSolve, hrWeeks: hrWeeks, hrDuties: hrDuties, hrDiff: hrDiff,
+    elasticSolve: elasticSolve, elasticPause: elasticPause, detect: detect, detCases: detCases, detOpenDay: detOpenDay, detSessions: detSessions, traceKey: traceKey, median: median, lifeJudge: lifeJudge, lifeStats: lifeStats, lifeDrift: lifeDrift, lifeWeekdays: lifeWeekdays, dialPoint: dialPoint, dialArc: dialArc, elasticNet: elasticNet, elasticGross: elasticGross, bridgeRequests: bridgeRequests, cycleMonth: cycleMonth, bridgeDays: bridgeDays,
     fixRequest: fixRequest, rollCallSummary: rollCallSummary, boardSegments: boardSegments, BOARD_ORDER: BOARD_ORDER, surchargeList: surchargeList, SURCHARGE_KEYS: SURCHARGE_KEYS, easeOutCubic: easeOutCubic, tween: tween,
     initials: initials, deviceLabelDefault: deviceLabelDefault, clampStr: clampStr, csvDownloadName: csvDownloadName, sum: sum
   };

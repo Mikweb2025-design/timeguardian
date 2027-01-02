@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.15.0] - 2027-01-02
+
+* **Headroom (everyone).** How much you may still work, before it becomes a problem. The new page "Headroom" answers it from your own bookings: the latest clock-out today, the earliest start tomorrow (11 h of rest, § 5 ArbZG), the next break, and whether your average can still carry long days.
+* **The corridor.** Your hours fly between a floor and a ceiling that is computed for each of the next 14 days from the past. Drag a day up, type a time or use the arrow keys, and the floor and ceiling of the following days move at once, with the rule behind it. Nothing you try is saved or sent.
+* **The average of § 3 ArbZG** over 24 weeks or six calendar months (four weeks for night work, § 6 (2)): which weeks push it up, and the day on which each of them leaves the period. Vacation, illness and public holidays balance nothing and cost nothing; days without a complete booking are left out and named.
+* **Substitute days of rest** (§ 11 (3) ArbZG): which Sundays and public holidays with work still need a free working day, and by when.
+* **Team line for managers:** who needs relief now, who is getting tight, each with the reason. Grouped by need, sorted by name, not a ranking. Same permissions as the team overview.
+* Night shifts over midnight, nights on which the clocks change and a project switch after midnight are counted exactly. A calculation aid, not legal advice: collective agreements may differ.
+* New endpoints `GET /api/headroom` (own data only) and `GET /api/headroom/team` (managers), both read only. No database change. German, English, Italian.
+
 ## [0.14.0] - 2026-12-30
 
 * **Krank im Urlaub.** Kranktage lassen sich jetzt eintragen, obwohl für die Zeit schon Urlaub (oder Gleitzeit, Dienstreise) besteht. Mit der Genehmigung nimmt die App sie aus dem Urlaub heraus, teilt ihn wenn nötig in zwei Teile und schreibt die Urlaubstage wieder gut. Der Chef sieht vorher, welcher Zeitraum gekürzt wird; Kalender und Änderungsprotokoll ziehen mit.

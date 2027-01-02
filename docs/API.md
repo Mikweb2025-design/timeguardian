@@ -492,6 +492,31 @@ week) to 8 (default: 0, or 1 on a free weekend day). All times are minutes after
 `kind`: `work`, `off`, `holiday`, `absence` (approved vacation, sick, trip), `flex` (approved flex day). `state`: `done`,
 `running`, `open`. `missing`: a past working day without a complete booking. The redistribution itself is computed in the browser.
 
+### `GET /api/headroom` (since 0.15)
+The caller's own working time as the base of the headroom page. There is no user parameter. Read only, nothing is stored. All
+minutes of a day count from its local midnight as elapsed time, so a day on which the clocks change has `len` 1380 or 1500.
+```json
+{ "today": "2027-01-04", "anchor": "2027-01-04", "nowMin": 840, "first": "2026-02-02", "historyDays": 58,
+  "nights": 0, "window": "24w", "pastFrom": "2026-06-28",
+  "past": [[480, 480, "w", 1]],
+  "recent": [{ "day": "2027-01-03", "kind": "sunday", "label": null, "soll": 0, "missing": false, "start": null, "end": null, "net": 0, "pause": 0, "len": 1440, "dst": null }],
+  "days": [{ "day": "2027-01-04", "kind": "work", "label": null, "soll": 480, "allow": 480, "requested": null, "state": "running", "onPause": false,
+    "net": 315, "pause": 45, "start": 480, "end": null, "blockStart": 765, "worked": true, "usualStart": 480, "usualPause": 45, "len": 1440, "dst": null }] }
+```
+* `anchor` is yesterday while a night shift that began yesterday is still running, otherwise today. `days` runs from `anchor` to today + 14.
+* `past`: one entry per day from `pastFrom` to the day before `anchor`: net minutes, minutes the average of § 3 ArbZG allows on that day,
+  a code (`w` working day Monday to Saturday, `s` Sunday, `h` public holiday, `a` absence, `m` booking missing or open, `x` before the first booking) and 1 if the calendar day was touched by work.
+* `window`: suggested period for the average, `4w` from 48 days with night work on (§ 6 (2) ArbZG), else `24w`. The page can also use six calendar months.
+* `state`: `plan`, `running` or `done`. `net` and `pause` of a running day come from the clock-out calculator.
+
+### `GET /api/headroom/team` (since 0.15, managers)
+One line for every person the manager may see, at most 200 (`truncated`). The list is not a ranking and carries no order.
+```json
+{ "truncated": false, "people": [{ "uid": "anna", "name": "Anna", "level": "soon", "reasons": ["low"], "state": "running",
+  "netMin": 315, "capMin": 600, "rule": "day10", "leftMin": 285, "avgMin": 470, "surplusMin": 540, "weekMin": 315, "missing": 0, "window": "24w" }] }
+```
+`level`: `now`, `soon`, `ok`, `none` (no bookings). `reasons`: `over`, `near`, `avg`, `rest`, `low`, `week`. `403 forbidden` for everyone else.
+
 ### `GET /api/lifeclock` (since 0.9)
 The caller's own bookings of the last 366 days for the life clock. There is no user parameter. Read only. Only completed days
 before today; days with a booking that was never closed are left out and counted in `open`. Blocks are wall clock minutes after

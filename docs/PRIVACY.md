@@ -38,6 +38,11 @@ frame (earliest start, latest end, daily maximum) is remembered in the browser's
 **Life clock.** Each person only sees their own bookings. The promises ("done by 17:00 on Tuesdays", their names and travel
 time) are stored in the browser's local storage only. They are never sent to the server and nobody else can read them.
 
+**Headroom.** Each person sees their own page. What they drag there stays in the browser; only the chosen averaging period is kept
+in the browser's local storage. Managers get one line per team member they may already see (hours left today, average, reasons),
+grouped by need and sorted by name, computed when the page is opened and never stored. It serves the protection of employees, but it
+is still an evaluation: agree on it with your works council (§ 87 (1) no. 6 BetrVG).
+
 **Day detective.** When a person opens the page, the app reads their own actions from the Nextcloud activity stream of the last
 31 days (time, file or event name) and their own calendar appointments, to suggest times for days they forgot to book. Only that
 person gets the data; there is no way for managers or administrators to ask for it through the app. Nothing is copied or stored.

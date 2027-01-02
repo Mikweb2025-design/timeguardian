@@ -24,7 +24,7 @@ test('i18n: alle im Code verwendeten Schlüssel existieren', () => {
   const used = new Set();
   sources.forEach((s) => { const re = /\bt\('([a-z0-9_]+)'(?!\s*\+)/g; let m; while ((m = re.exec(s))) used.add(m[1]); });
   const fm = /FIELD_MSG = \{([^}]*)\}/.exec(sources.join('\n')); if (fm) { fm[1].replace(/'(f_[a-z_]+)'/g, (a, k) => used.add(k)); }
-  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_lifeclock', 'nav_detective', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
+  ['nav_today', 'nav_week', 'nav_month', 'nav_account', 'nav_absences', 'nav_bridge', 'nav_corrections', 'nav_team', 'nav_coverage', 'nav_elastic', 'nav_lifeclock', 'nav_detective', 'nav_headroom', 'nav_devices', 'nav_config', 'nav_settings', 'nav_help'].forEach((k) => used.add(k));
   const missing = [...used].filter((k) => i18n.dict.de[k] === undefined);
   assert.deepStrictEqual(missing, []);
 });
@@ -33,11 +33,12 @@ test('i18n: dynamische Schlüsselfamilien vollständig', () => {
   const fam = { state_: ['none', 'working', 'pause', 'done'], res_: ['in', 'out', 'pause', 'resume'], rule_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'], rule_short_: ['DAY10', 'DAY8', 'BREAK30', 'BREAK45', 'REST11', 'SUN', 'WEEK48', 'ABSENT'],
     kind_: ['vacation', 'sick', 'flex', 'trip'], status_: ['pending', 'approved', 'rejected'], src_: ['manual', 'correction', 'seed', 'scan', 'remote'], loc_: ['home', 'customer', 'trip'], ts_state_: ['open', 'confirmed', 'approved'], res_switch: [''], mode_: ['simple', 'pause', 'simple_d', 'pause_d'], heat_: [1, 2, 3, 4, 5], pair_step: [1, 2, 3],
     f_abs_: ['kind', 'date', 'range', 'long'],
-    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'lifeclock', 'detective', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    tip_: ['today', 'week', 'month', 'account', 'absences', 'bridge', 'corrections', 'team', 'coverage', 'elastic', 'lifeclock', 'detective', 'headroom', 'devices', 'config', 'settings', 'help', 'kiosk'],
+    hr_r_: ['day10', 'avg', 'avg4', 'rest', 'week'], hr_win_: ['24w', '6m', '4w'], hr_l_: ['ok', 'soft', 'closed', 'plan', 'over'], hr_why_: ['over', 'near', 'avg', 'rest', 'low', 'week'], hr_g_: ['now', 'soon', 'ok', 'none'], hr_w_: ['day10', 'avg', 'rest', 'week'], hr_law_: [1, 2, 3, 4, 5, 6, 7], hr_d_: ['ok', 'okplan', 'due', 'missed'],
     chk_: ['roles', 'region', 'kiosk', 'phone', 'install', 'punch', 'roles_d', 'roles_t', 'region_d', 'region_t', 'kiosk_d', 'kiosk_t', 'phone_d', 'phone_t', 'install_d', 'install_t', 'punch_d', 'punch_t'],
     how_: ['1_t', '1_p', '2_t', '2_p', '3_t', '3_p'], go_pair_: [1, 2, 3, 'a1', 'a2'], help_priv_: [1, 2, 3],
     br_style_: ['short', 'mixed', 'long'], br_m_: ['any', 'prefer', 'avoid'], el_take_: [0, 1, 2], lc_range_: [0, 1, 2], dt_k_: LANES, dt_lane_: ['booked', 'found'].concat(LANES), dt_l_: ['booked', 'trace', 'case'], dt_v_: ['missing', 'open', 'short', 'free'], lc_l_: ['work', 'miss', 'zone', 'other'], el_l_: ['work', 'extra', 'free', 'ghost', 'done'],
-    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
+    faq_: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].reduce((a, n) => a.concat([n + '_q', n + '_a']), []) };
   Object.keys(fam).forEach((p) => fam[p].forEach((s) => assert.ok(i18n.dict.de[p + s], p + s)));
 });
 test('i18n: Parameter-Ersetzung und Fallback', () => {
@@ -66,6 +67,83 @@ test('Planer: Jahresring kennt jeden Tag, auch über Neujahr', () => {
   assert.strictEqual(d.length, 365); assert.strictEqual(d.slice(0, 6).map((x) => x.c).join(''), 'HFFVGw'); assert.strictEqual(d[0].b, 0); assert.strictEqual(d[5].b, -1);
   assert.deepStrictEqual(d.slice(3, 5).map((x) => x.far), [1, 2]); assert.strictEqual(d[364].c, 'V'); assert.strictEqual(d[364].b, 1);
   assert.strictEqual(core.bridgeDays(res, null).map((x) => x.c).join(''), res.days);
+});
+
+/* ---- 0.15: Spielraum ---- */
+const HV = JSON.parse(fs.readFileSync(path.join(__dirname, '../vectors/headroom.json'), 'utf8'));
+// past: Funktion Tag -> [net, allow, code, worked]; heute = 2027-01-04 (Montag) 7:00
+const hrModel = (more, pastOf) => {
+  const today = '2027-01-04', from = core.addDays(today, -190), past = [];
+  for (let i = 0; i < 190; i++) { const d = core.addDays(from, i), w = core.dow(d); past.push(pastOf ? pastOf(d, w) : w === 6 ? [0, 0, 's', 0] : w === 5 ? [0, 480, 'w', 0] : [480, 480, 'w', 1]); }
+  const day = (d) => { const w = core.dow(d); return { day: d, kind: w === 6 ? 'sunday' : w === 5 ? 'off' : 'work', label: null, soll: w < 5 ? 480 : 0, allow: w < 6 ? 480 : 0, requested: null, state: 'plan', onPause: false, net: 0, pause: 0, start: null, end: null, blockStart: null, worked: false, usualStart: 480, usualPause: 45, len: 1440, dst: null }; };
+  const recent = [4, 3, 2, 1].map((k) => { const d = core.addDays(today, -k), w = core.dow(d); return { day: d, kind: w === 6 ? 'sunday' : w === 5 ? 'off' : 'work', label: null, soll: w < 5 ? 480 : 0, missing: false, start: w < 5 ? 480 : null, end: w < 5 ? 1005 : null, net: w < 5 ? 480 : 0, pause: w < 5 ? 45 : 0, len: 1440, dst: null }; });
+  const days = []; for (let i = 0; i <= 14; i++) { days.push(day(core.addDays(today, i))); }
+  return Object.assign({ today, anchor: today, nowMin: 420, first: from, historyDays: 60, nights: 0, window: '24w', pastFrom: from, past, recent, days }, more || {});
+};
+test('Spielraum: gemeinsame Vektoren mit PHP', () => {
+  HV.windowStart.forEach((v) => assert.strictEqual(core.hrWindowStart(v[0], v[1]), v[2], v.join()));
+  HV.limit.forEach((c) => assert.deepStrictEqual(core.hrLimit(c.surplus, c.allow, c.span, c.win), { cap: c.cap, rule: c.rule }));
+});
+test('Spielraum: normale Woche, Decke 10 h, früherster Beginn 11 h nach Feierabend', () => {
+  const r = core.hrSolve(hrModel(), { win: '24w' }), d = r.days;
+  assert.deepStrictEqual([d[0].start, d[0].net, d[0].end, d[0].cap, d[0].rule, d[0].capEnd], [480, 480, 1005, 600, 'day10', 1125]);
+  assert.strictEqual(d[1].floor, 1005 + 660 - 1440); assert.strictEqual(d[5].net, 0); assert.strictEqual(d[6].floor, null, 'nach einem freien Tag gibt es keine Ruhezeit-Grenze');
+  assert.ok(Math.abs(r.avg - 400) < 1); assert.strictEqual(r.thin, false); assert.ok(d.every((x) => !x.warn.length));
+});
+test('Spielraum: später Feierabend verschiebt den nächsten Beginn, Woche über 48 h', () => {
+  const a = core.hrSolve(hrModel(), { win: '24w' }), b = core.hrSolve(hrModel(), { win: '24w', pins: { '2027-01-04': 1380 } });
+  assert.deepStrictEqual([b.days[1].floor, b.days[1].start, b.days[1].moved], [600, 600, true]); assert.ok(b.days[0].warn.indexOf('day10') >= 0);
+  assert.deepStrictEqual(core.hrDiff(a, b), [{ day: '2027-01-05', what: 'start', from: 480, to: 600, rule: 'rest' }, { day: '2027-01-09', what: 'week', from: 480, to: 480 - (b.days[0].net - 480), rule: 'week' }]);
+  const pins = {}; ['04', '05', '06', '07'].forEach((x) => { pins['2027-01-' + x] = 1125; });
+  const w = core.hrSolve(hrModel(), { win: '24w', pins }); assert.strictEqual(w.days[3].net, 600); assert.strictEqual(w.days[4].soft, 480); assert.strictEqual(w.days[4].cap, 600); assert.deepStrictEqual(w.days[4].warn, []);
+  pins['2027-01-08'] = 1065; assert.deepStrictEqual(core.hrSolve(hrModel(), { win: '24w', pins }).days[4].warn, ['week']);
+});
+test('Spielraum: Schnitt ausgeschöpft, ein langer Tag senkt die Decke der folgenden', () => {
+  // 9:36 h an fünf Tagen = genau 48 h je Woche
+  const m = hrModel({}, (d, w) => w === 6 ? [0, 0, 's', 0] : w === 5 ? [0, 480, 'w', 0] : [576, 480, 'w', 1]);
+  const a = core.hrSolve(m, { win: '24w' }); assert.ok(Math.abs(a.avg - 480) < 2);
+  const b = core.hrSolve(m, { win: '24w', pins: { '2027-01-04': 1125, '2027-01-05': 1125, '2027-01-06': 1125 } });
+  assert.ok(b.days[2].cap <= a.days[2].cap && b.days[3].cap < a.days[3].cap); assert.strictEqual(b.days[3].rule, 'avg'); assert.ok(core.hrDiff(a, b).some((x) => x.what === 'cap' && x.rule === 'avg'));
+});
+test('Spielraum: drückende Wochen nennen den Tag, an dem sie herausfallen', () => {
+  const m = hrModel({}, (d, w) => { const hot = d >= '2026-09-07' && d < '2026-09-14'; return w === 6 ? [0, 0, 's', 0] : w === 5 ? [hot ? 300 : 0, 480, 'w', hot ? 1 : 0] : [hot ? 600 : 480, 480, 'w', 1]; });
+  const hot = core.hrWeeks(m, '24w').filter((w) => w.over > 0); assert.deepStrictEqual(hot.map((w) => [w.monday, w.over, w.out]), [['2026-09-07', 420, '2027-02-28']]);
+  assert.strictEqual(core.hrWindowStart('2027-02-28', '24w'), '2026-09-14'); assert.strictEqual(core.hrWindowStart('2027-02-27', '24w'), '2026-09-13');
+  const six = core.hrWeeks(m, '6m').filter((w) => w.over > 0)[0]; assert.strictEqual(core.hrWindowStart(six.out, '6m'), '2026-09-14');
+});
+test('Spielraum: laufender Tag rechnet wie der Feierabend-Rechner', () => {
+  const m = hrModel({ nowMin: 780 }); Object.assign(m.days[0], { state: 'running', start: 480, net: 270, pause: 30, blockStart: 540, worked: true });
+  const d = core.hrSolve(m, { win: '24w' }).days[0]; assert.strictEqual(d.end, 780 + 210); assert.strictEqual(d.capEnd, 780 + 330 + 15);
+  const p = core.hrSolve(m, { win: '24w', pins: { '2027-01-04': 1200 } }).days[0]; assert.strictEqual(p.net, 270 + 420 - 15); assert.deepStrictEqual(p.warn, ['day10']);
+  const back = core.hrSolve(m, { win: '24w', pins: { '2027-01-04': 600 } }).days[0]; assert.strictEqual(back.net, 270, 'Gearbeitetes lässt sich nicht wegziehen');
+  Object.assign(m.days[0], { state: 'done', end: 750 }); const e = core.hrSolve(m, { win: '24w' }).days[0]; assert.deepStrictEqual([e.net, e.end], [270, 750]); assert.strictEqual(e.capEnd, 780 + 330, 'die Lücke seit dem Ausstempeln zählt als Pause');
+});
+test('Spielraum: heute nicht eingestempelt, üblicher Feierabend vorbei', () => {
+  const d = core.hrSolve(hrModel({ nowMin: 1100 }), { win: '24w' }).days[0]; assert.deepStrictEqual([d.net, d.start], [0, 1100]);
+  assert.strictEqual(core.hrSolve(hrModel({ nowMin: 970 }), { win: '24w' }).days[0].net, 0, 'am Nachmittag wird kein Arbeitstag bis in die Nacht erfunden');
+  assert.strictEqual(core.hrSolve(hrModel({ nowMin: 602 }), { win: '24w' }).days[0].start, 605);
+});
+test('Spielraum: Zeitumstellung, Ruhezeit und Uhrzeit', () => {
+  const spring = { len: 1380, dst: { at: 120, by: 60 } }, fall = { len: 1500, dst: { at: 180, by: -60 } }, norm = { len: 1440, dst: null };
+  assert.strictEqual(core.hrWall(spring, 420), 480); assert.strictEqual(core.hrElapsed(spring, 480), 420); assert.strictEqual(core.hrElapsed(spring, 150), 120); assert.strictEqual(core.hrWall(spring, 1380), 1440);
+  assert.strictEqual(core.hrWall(fall, 540), 480); assert.strictEqual(core.hrElapsed(fall, 480), 540); assert.strictEqual(core.hrElapsed(norm, 1500), 1500); assert.strictEqual(core.hrWall(fall, 1560), 1500);
+  // Feierabend Samstag 22:00, Sonntag wird umgestellt: 11 h später ist es im Frühjahr 10:00 Uhr
+  const m = hrModel(); m.days[6] = Object.assign({}, m.days[6], spring, { soll: 300 });
+  const d = core.hrSolve(m, { win: '24w', pins: { '2027-01-09': 1320 } }).days[6]; assert.strictEqual(d.floor, 540); assert.strictEqual(core.hrWall(d.d, d.floor), 600);
+});
+test('Spielraum: wenige Daten begrenzen nichts, leeres Konto stürzt nicht ab', () => {
+  const few = hrModel({ first: '2026-12-21' }, (d, w) => d < '2026-12-21' ? [0, 0, 'x', 0] : w === 6 ? [0, 0, 's', 0] : [600, 480, 'w', 1]);
+  const r = core.hrSolve(few, { win: '24w' }); assert.strictEqual(r.thin, true); assert.strictEqual(r.days[1].cap, 600);
+  const none = core.hrSolve(hrModel({ first: null }, () => [0, 0, 'x', 0]), { win: '6m' }); assert.strictEqual(none.avg, null); assert.strictEqual(none.thin, true); assert.deepStrictEqual(core.hrWeeks(hrModel({ first: null }, () => [0, 0, 'x', 0]), '24w'), []);
+});
+test('Spielraum: Ersatzruhetag für Sonntag (2 Wochen) und Feiertag (8 Wochen)', () => {
+  const six = (d, w) => w === 6 ? [d === '2026-12-27' ? 300 : 0, 0, 's', d === '2026-12-27' ? 1 : 0] : d === '2026-12-25' ? [300, 0, 'h', 1] : [480, 480, 'w', 1];
+  const m = hrModel({}, six); m.days.forEach((d) => { if (d.kind === 'off') { d.soll = 480; } });
+  let u = core.hrDuties(m, core.hrSolve(m, { win: '24w' })); assert.deepStrictEqual(u.map((x) => [x.day, x.status, x.until]), [['2026-12-25', 'due', '2027-02-18'], ['2026-12-27', 'due', '2027-01-09']]);
+  // ein freier Tag reicht nur für eine Pflicht, die dringendere zuerst
+  u = core.hrDuties(m, core.hrSolve(m, { win: '24w', pins: { '2027-01-08': 0 } })); assert.deepStrictEqual(u.map((x) => x.free), [null, '2027-01-08']);
+  const late = hrModel({}, (d, w) => w === 6 ? [d === '2026-12-20' ? 300 : 0, 0, 's', d === '2026-12-20' ? 1 : 0] : [480, 480, 'w', 1]); assert.strictEqual(core.hrDuties(late, core.hrSolve(late, { win: '24w' }))[0].status, 'missed');
+  const sat = hrModel(); const s = core.hrDuties(sat, core.hrSolve(sat, { win: '24w', pins: { '2027-01-10': 840 } })); assert.deepStrictEqual(s.map((x) => [x.day, x.status, x.plan]), [['2027-01-10', 'ok', true]]);
 });
 
 /* ---- 0.8: Wunschfeierabend ---- */
